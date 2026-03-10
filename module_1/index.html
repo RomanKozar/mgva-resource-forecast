@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>SnowCannon AI — МГВА Прогноз Ресурсів</title>
+		<title>SnowCannon AI v1.1.0 — МГВА Прогноз Ресурсів</title>
 		<link
 			href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Exo+2:wght@300;400;500;600&display=swap"
 			rel="stylesheet"
@@ -1262,11 +1262,11 @@
 			<div id="panel-charts" class="panel">
 				<div class="grid-2">
 					<div class="card">
-						<div class="card-title">Температура → Витрата води</div>
+						<div class="card-title">Температура → Витрата води (стовпці)</div>
 						<div class="chart-wrap"><canvas id="chart_tw"></canvas></div>
 					</div>
 					<div class="card">
-						<div class="card-title">Вологість → Електроенергія</div>
+						<div class="card-title">Вологість → Електроенергія (стовпці)</div>
 						<div class="chart-wrap"><canvas id="chart_he"></canvas></div>
 					</div>
 				</div>
@@ -1280,11 +1280,13 @@
 
 				<div class="grid-2">
 					<div class="card">
-						<div class="card-title">Фактичні vs Прогнозовані значення</div>
+						<div class="card-title">
+							Фактичні vs Прогнозовані значення (стовпці)
+						</div>
 						<div class="chart-wrap"><canvas id="chart_fit"></canvas></div>
 					</div>
 					<div class="card">
-						<div class="card-title">Розподіл залишків</div>
+						<div class="card-title">Розподіл ресурсів (дуговий)</div>
 						<div class="chart-wrap"><canvas id="chart_residuals"></canvas></div>
 					</div>
 				</div>
@@ -1441,7 +1443,7 @@
 			// ═══════════════════════════════════════════════
 			const DEFAULT_CONFIG = {
 				appName: 'SnowCannon AI',
-				version: '1.0.0',
+				version: '1.1.0',
 				lang: 'uk',
 				savePath: './data/',
 				mseThreshold: 5.0,
@@ -1597,7 +1599,11 @@
 					.forEach(b => b.classList.remove('active'))
 				document.getElementById('panel-' + name).classList.add('active')
 				event.currentTarget.classList.add('active')
-				if (name === 'charts') setTimeout(updateCharts, 50)
+				if (name === 'charts') {
+					// Wait for the panel to be fully visible before drawing charts
+					// requestAnimationFrame ensures the DOM layout is complete
+					requestAnimationFrame(() => requestAnimationFrame(updateCharts))
+				}
 				if (name === 'settings') renderConfigPreview()
 			}
 
@@ -1606,6 +1612,8 @@
 			// ═══════════════════════════════════════════════
 			function addRow() {
 				let ok = true
+				// FIX v1.1.0 (BUG-001): strict server-side validation — reject out-of-range values
+				// regardless of any HTML attribute, preventing poisoned training data
 				const fields = [
 					{
 						id: 'inp_temp',
@@ -1613,6 +1621,7 @@
 						min: -30,
 						max: 0,
 						label: 'Температура',
+						hint: 'Діапазон: від -30 до 0 °C',
 					},
 					{
 						id: 'inp_hum',
@@ -1620,21 +1629,31 @@
 						min: 30,
 						max: 100,
 						label: 'Вологість',
+						hint: 'Діапазон: від 30 до 100 %',
 					},
-					{ id: 'inp_wind', err: 'err_wind', min: 0, max: 30, label: 'Вітер' },
+					{
+						id: 'inp_wind',
+						err: 'err_wind',
+						min: 0,
+						max: 30,
+						label: 'Вітер',
+						hint: 'Діапазон: від 0 до 30 м/с',
+					},
 					{
 						id: 'inp_water',
 						err: 'err_water',
-						min: 0,
+						min: 0.1,
 						max: Infinity,
 						label: 'Вода',
+						hint: 'Повинно бути > 0',
 					},
 					{
 						id: 'inp_elec',
 						err: 'err_elec',
-						min: 0,
+						min: 0.1,
 						max: Infinity,
 						label: 'Ел-гія',
+						hint: 'Повинно бути > 0',
 					},
 				]
 				const vals = {}
@@ -1642,10 +1661,18 @@
 					const el = document.getElementById(f.id)
 					const v = parseFloat(el.value)
 					const errEl = document.getElementById(f.err)
-					if (isNaN(v) || v < f.min || v > f.max) {
+					// Strict check: NaN, below min, above max all considered invalid
+					const invalid =
+						isNaN(v) || v < f.min || (isFinite(f.max) && v > f.max)
+					if (invalid) {
 						el.classList.add('error')
+						errEl.textContent = f.hint
 						errEl.classList.add('show')
 						ok = false
+						log(
+							'err',
+							`Валідація ${f.label}: введено "${el.value}" — ${f.hint}`,
+						)
 					} else {
 						el.classList.remove('error')
 						errEl.classList.remove('show')
@@ -1653,7 +1680,7 @@
 					}
 				})
 				if (!ok) {
-					log('err', 'Помилка валідації: некоректні вхідні дані')
+					log('err', 'Рядок відхилено: некоректні вхідні дані')
 					return
 				}
 				APP.data.push({
@@ -2197,6 +2224,9 @@
 					.join('')}
       </tbody>
     </table>`
+
+				// Автоматично оновити графіки після навчання
+				updateCharts()
 			}
 
 			// ═══════════════════════════════════════════════
@@ -2286,11 +2316,13 @@
 					showAlert('Навчіть модель МГВА спочатку!', 'warn')
 					return
 				}
+				// FIX v1.1.0 (BUG-002): trim + skip blank lines before processing;
+				// require all 3 numeric params to be finite before forecasting
 				const lines = document
 					.getElementById('batchInput')
-					.value.trim()
-					.split('\n')
-					.filter(l => l.trim())
+					.value.split('\n')
+					.map(l => l.trim())
+					.filter(l => l.length > 0) // skip empty / whitespace-only lines
 				if (!lines.length) {
 					showAlert('Введіть хоча б один рядок', 'warn')
 					return
@@ -2300,9 +2332,17 @@
 					APP.model.target === 'water' ? 'Вода (л/год)' : 'Ел-гія (кВт)'
 				lines.forEach((line, idx) => {
 					const parts = line.split(',').map(s => parseFloat(s.trim()))
-					if (parts.length < 3 || parts.some(isNaN)) {
-						results.push({ ok: false, line, msg: 'Помилка формату' })
-						log('err', `Рядок ${idx + 1}: некоректний формат "${line}"`)
+					// FIX: require first 3 params to be finite numbers (not NaN or Infinity)
+					if (parts.length < 3 || !parts.slice(0, 3).every(Number.isFinite)) {
+						results.push({
+							ok: false,
+							line,
+							msg: 'Помилка формату (очікується: температура,вологість,вітер[,години])',
+						})
+						log(
+							'err',
+							`Пакет рядок "${line}": некоректний формат або нечислові значення`,
+						)
 					} else {
 						const [t, h, w, hrs = 8] = parts
 						const val = predictSingle(t, h, w)
@@ -2351,6 +2391,44 @@
 					APP.charts[id].destroy()
 					delete APP.charts[id]
 				}
+				// Replace the canvas element entirely — prevents stale context when tab is revisited
+				const oldCanvas = document.getElementById('chart_' + id)
+				if (oldCanvas) {
+					const newCanvas = document.createElement('canvas')
+					newCanvas.id = 'chart_' + id
+					oldCanvas.parentNode.replaceChild(newCanvas, oldCanvas)
+				}
+			}
+
+			function getCtx(id) {
+				return document.getElementById('chart_' + id).getContext('2d')
+			}
+
+			function barOpts(xLabel, yLabel) {
+				return {
+					...CHART_OPTS,
+					scales: {
+						x: {
+							...CHART_OPTS.scales.x,
+							title: {
+								display: true,
+								text: xLabel,
+								color: '#6b9fd4',
+								font: { family: "'Exo 2'", size: 12 },
+							},
+						},
+						y: {
+							...CHART_OPTS.scales.y,
+							title: {
+								display: true,
+								text: yLabel,
+								color: '#6b9fd4',
+								font: { family: "'Exo 2'", size: 12 },
+							},
+							beginAtZero: false,
+						},
+					},
+				}
 			}
 
 			function updateCharts() {
@@ -2359,210 +2437,253 @@
 					return
 				}
 
-				// Chart 1: Temp vs Water
+				const m = APP.model
+				const yLabel = m
+					? m.target === 'water'
+						? 'Вода (л/год)'
+						: 'Ел-гія (кВт)'
+					: 'Вода (л/год)'
+
+				// ── Chart 1: Температура → ціль (факт + прогноз МГВА) ──
 				destroyChart('tw')
-				const sorted_tw = [...APP.data].sort((a, b) => a.temp - b.temp)
-				APP.charts.tw = new Chart(document.getElementById('chart_tw'), {
-					type: 'scatter',
-					data: {
-						datasets: [
-							{
-								label: 'Витрата води',
-								data: sorted_tw.map(r => ({ x: r.temp, y: r.water })),
-								backgroundColor: '#3b82f688',
-								borderColor: '#3b82f6',
-								pointRadius: 6,
-							},
-						],
+				const sorted = [...APP.data].sort((a, b) => a.temp - b.temp)
+				const twDS = [
+					{
+						label: 'Фактичні дані',
+						data: sorted.map(r => (m ? r[m.target] : r.water)),
+						backgroundColor: '#3b82f677',
+						borderColor: '#3b82f6',
+						borderWidth: 1,
+						borderRadius: 4,
 					},
-					options: {
-						...CHART_OPTS,
-						scales: {
-							...CHART_OPTS.scales,
-							x: {
-								...CHART_OPTS.scales.x,
-								title: {
-									display: true,
-									text: 'Температура (°C)',
-									color: '#6b9fd4',
-								},
-							},
-							y: {
-								...CHART_OPTS.scales.y,
-								title: {
-									display: true,
-									text: 'Вода (л/год)',
-									color: '#6b9fd4',
-								},
-							},
-						},
-					},
+				]
+				if (m)
+					twDS.push({
+						label: 'Прогноз МГВА',
+						data: sorted.map(
+							r => +(predictSingle(r.temp, r.hum, r.wind) || 0).toFixed(2),
+						),
+						backgroundColor: '#f59e0b99',
+						borderColor: '#f59e0b',
+						borderWidth: 1,
+						borderRadius: 4,
+					})
+				APP.charts.tw = new Chart(getCtx('tw'), {
+					type: 'bar',
+					data: { labels: sorted.map(r => r.temp + '°C'), datasets: twDS },
+					options: barOpts('Температура (°C)', yLabel),
 				})
 
-				// Chart 2: Hum vs Elec
+				// ── Chart 2: Вологість → ціль (факт + прогноз МГВА) ──
 				destroyChart('he')
-				const sorted_he = [...APP.data].sort((a, b) => a.hum - b.hum)
-				APP.charts.he = new Chart(document.getElementById('chart_he'), {
-					type: 'scatter',
-					data: {
-						datasets: [
-							{
-								label: 'Електроенергія',
-								data: sorted_he.map(r => ({ x: r.hum, y: r.elec })),
-								backgroundColor: '#10b98188',
-								borderColor: '#10b981',
-								pointRadius: 6,
-							},
-						],
+				const sortedH = [...APP.data].sort((a, b) => a.hum - b.hum)
+				const heDS = [
+					{
+						label: 'Фактичні дані',
+						data: sortedH.map(r => (m ? r[m.target] : r.elec)),
+						backgroundColor: '#10b98177',
+						borderColor: '#10b981',
+						borderWidth: 1,
+						borderRadius: 4,
 					},
-					options: {
-						...CHART_OPTS,
-						scales: {
-							...CHART_OPTS.scales,
-							x: {
-								...CHART_OPTS.scales.x,
-								title: {
-									display: true,
-									text: 'Вологість (%)',
-									color: '#6b9fd4',
-								},
-							},
-							y: {
-								...CHART_OPTS.scales.y,
-								title: {
-									display: true,
-									text: 'Ел-гія (кВт)',
-									color: '#6b9fd4',
-								},
-							},
-						},
-					},
+				]
+				if (m)
+					heDS.push({
+						label: 'Прогноз МГВА',
+						data: sortedH.map(
+							r => +(predictSingle(r.temp, r.hum, r.wind) || 0).toFixed(2),
+						),
+						backgroundColor: '#a78bfa99',
+						borderColor: '#a78bfa',
+						borderWidth: 1,
+						borderRadius: 4,
+					})
+				APP.charts.he = new Chart(getCtx('he'), {
+					type: 'bar',
+					data: { labels: sortedH.map(r => r.hum + '%'), datasets: heDS },
+					options: barOpts('Вологість (%)', yLabel),
 				})
 
-				// Chart 3: Layer errors
+				// ── Chart 3: Похибки по шарах (з результатів навчання) ──
 				destroyChart('layers')
-				if (APP.model?.layerHistory) {
-					const lh = APP.model.layerHistory
-					APP.charts.layers = new Chart(
-						document.getElementById('chart_layers'),
-						{
-							type: 'line',
-							data: {
-								labels: lh.map(l => `Шар ${l.layer}`),
-								datasets: [
-									{
-										label: 'MSE навчальна',
-										data: lh.map(l => l.trainErr),
-										borderColor: '#3b82f6',
-										backgroundColor: '#3b82f622',
-										tension: 0.4,
-										fill: true,
-									},
-									{
-										label: 'MSE тестова',
-										data: lh.map(l => l.testErr),
-										borderColor: '#f59e0b',
-										backgroundColor: '#f59e0b22',
-										tension: 0.4,
-										fill: true,
-									},
-									{
-										label: 'Критерій Δ',
-										data: lh.map(l => l.bestCrit),
-										borderColor: '#10b981',
-										backgroundColor: '#10b98122',
-										tension: 0.4,
-										fill: false,
-										borderDash: [4, 4],
-									},
-								],
-							},
-							options: CHART_OPTS,
-						},
-					)
-				}
-
-				// Chart 4: Fit
-				destroyChart('fit')
-				if (APP.model?.predictions) {
-					const actual = APP.model.rawY
-					const pred = APP.model.predictions
-					APP.charts.fit = new Chart(document.getElementById('chart_fit'), {
-						type: 'scatter',
+				if (m?.layerHistory && m.layerHistory.length) {
+					const lh = m.layerHistory
+					APP.charts.layers = new Chart(getCtx('layers'), {
+						type: 'bar',
 						data: {
+							labels: lh.map(l => `Шар ${l.layer}`),
 							datasets: [
 								{
-									label: 'Факт vs Прогноз',
-									data: actual.map((y, i) => ({ x: y, y: pred[i] })),
+									label: 'MSE навчальна',
+									data: lh.map(l => +l.trainErr.toFixed(5)),
 									backgroundColor: '#3b82f688',
 									borderColor: '#3b82f6',
-									pointRadius: 5,
+									borderWidth: 1,
+									borderRadius: 4,
 								},
 								{
-									label: 'Ідеал',
-									data: [Math.min(...actual), Math.max(...actual)].map(v => ({
-										x: v,
-										y: v,
-									})),
-									type: 'line',
-									borderColor: '#ffffff44',
-									pointRadius: 0,
-									borderDash: [4, 4],
+									label: 'MSE тестова',
+									data: lh.map(l => +l.testErr.toFixed(5)),
+									backgroundColor: '#f59e0b88',
+									borderColor: '#f59e0b',
+									borderWidth: 1,
+									borderRadius: 4,
+								},
+								{
+									label: 'Критерій Δ',
+									data: lh.map(l => +l.bestCrit.toFixed(5)),
+									backgroundColor: '#10b98166',
+									borderColor: '#10b981',
+									borderWidth: 1,
+									borderRadius: 4,
 								},
 							],
 						},
 						options: {
 							...CHART_OPTS,
 							scales: {
-								...CHART_OPTS.scales,
-								x: {
-									...CHART_OPTS.scales.x,
-									title: { display: true, text: 'Фактичне', color: '#6b9fd4' },
-								},
+								x: { ...CHART_OPTS.scales.x },
 								y: {
 									...CHART_OPTS.scales.y,
+									beginAtZero: true,
 									title: {
 										display: true,
-										text: 'Прогнозоване',
+										text: 'Значення похибки',
 										color: '#6b9fd4',
 									},
 								},
 							},
 						},
 					})
-
-					// Chart 5: Residuals histogram
-					destroyChart('residuals')
-					const resids = APP.model.residuals
-					const bins = 8
-					const minR = Math.min(...resids),
-						maxR = Math.max(...resids)
-					const w = (maxR - minR) / bins
-					const hist = Array(bins).fill(0)
-					resids.forEach(r => {
-						const b = Math.min(bins - 1, Math.floor((r - minR) / w))
-						hist[b]++
-					})
-					APP.charts.residuals = new Chart(
-						document.getElementById('chart_residuals'),
-						{
-							type: 'bar',
-							data: {
-								labels: hist.map((_, i) => (minR + i * w).toFixed(1)),
-								datasets: [
-									{
-										label: 'Залишки',
-										data: hist,
-										backgroundColor: '#2563eb88',
-										borderColor: '#3b82f6',
-										borderWidth: 1,
-									},
-								],
-							},
-							options: CHART_OPTS,
+				} else {
+					APP.charts.layers = new Chart(getCtx('layers'), {
+						type: 'bar',
+						data: {
+							labels: ['Спочатку навчіть модель МГВА →'],
+							datasets: [
+								{ label: '—', data: [0], backgroundColor: '#1a3a6a55' },
+							],
 						},
-					)
+						options: CHART_OPTS,
+					})
 				}
+
+				// ── Chart 4: Факт vs Прогноз по кожному зразку ──
+				destroyChart('fit')
+				if (m?.predictions && m.rawY) {
+					APP.charts.fit = new Chart(getCtx('fit'), {
+						type: 'bar',
+						data: {
+							labels: m.rawY.map((_, i) => `#${i + 1}`),
+							datasets: [
+								{
+									label: 'Фактичне',
+									data: m.rawY.map(v => +v.toFixed(2)),
+									backgroundColor: '#3b82f677',
+									borderColor: '#3b82f6',
+									borderWidth: 1,
+									borderRadius: 3,
+								},
+								{
+									label: 'Прогноз МГВА',
+									data: m.predictions.map(v => +v.toFixed(2)),
+									backgroundColor: '#f59e0b77',
+									borderColor: '#f59e0b',
+									borderWidth: 1,
+									borderRadius: 3,
+								},
+							],
+						},
+						options: {
+							...CHART_OPTS,
+							scales: {
+								x: {
+									...CHART_OPTS.scales.x,
+									title: { display: true, text: 'Зразок №', color: '#6b9fd4' },
+									ticks: { maxTicksLimit: 15 },
+								},
+								y: {
+									...CHART_OPTS.scales.y,
+									beginAtZero: false,
+									title: { display: true, text: yLabel, color: '#6b9fd4' },
+								},
+							},
+						},
+					})
+				} else {
+					APP.charts.fit = new Chart(getCtx('fit'), {
+						type: 'bar',
+						data: {
+							labels: ['Спочатку навчіть модель МГВА →'],
+							datasets: [
+								{ label: '—', data: [0], backgroundColor: '#1a3a6a55' },
+							],
+						},
+						options: CHART_OPTS,
+					})
+				}
+
+				// ── Chart 5: Факт vs Прогноз середніх (Doughnut) ──
+				destroyChart('residuals')
+				const avgWater = +(
+					APP.data.reduce((s, r) => s + r.water, 0) / APP.data.length
+				).toFixed(1)
+				const avgElec = +(
+					APP.data.reduce((s, r) => s + r.elec, 0) / APP.data.length
+				).toFixed(1)
+				const dLabels = [
+					`Сер. вода факт (${avgWater} л/год)`,
+					`Сер. ел-гія факт (${avgElec} кВт)`,
+				]
+				const dData = [avgWater, avgElec]
+				const dBg = ['#3b82f699', '#10b98199']
+				const dBorder = ['#3b82f6', '#10b981']
+				if (m?.predictions) {
+					const avgPred = +(
+						m.predictions.reduce((s, v) => s + v, 0) / m.predictions.length
+					).toFixed(1)
+					dLabels.push(`Сер. прогноз МГВА (${avgPred})`)
+					dData.push(avgPred)
+					dBg.push('#f59e0b99')
+					dBorder.push('#f59e0b')
+				}
+				APP.charts.residuals = new Chart(getCtx('residuals'), {
+					type: 'doughnut',
+					data: {
+						labels: dLabels,
+						datasets: [
+							{
+								data: dData,
+								backgroundColor: dBg,
+								borderColor: dBorder,
+								borderWidth: 2,
+								hoverOffset: 12,
+							},
+						],
+					},
+					options: {
+						responsive: true,
+						maintainAspectRatio: false,
+						plugins: {
+							legend: {
+								position: 'bottom',
+								labels: {
+									color: '#7aa3cc',
+									font: { family: "'Exo 2'" },
+									padding: 14,
+								},
+							},
+						},
+					},
+				})
+
+				log(
+					'ok',
+					'Графіки оновлено' +
+						(m
+							? ` на основі моделі МГВА (${m.predictions?.length} точок)`
+							: ' (без моделі)'),
+				)
 			}
 
 			// ═══════════════════════════════════════════════
@@ -2675,13 +2796,98 @@ ${'═'.repeat(55)}
 			}
 
 			// ═══════════════════════════════════════════════
-			//  INIT
+			//  UNIT TESTS (run in browser console: runUnitTests())
 			// ═══════════════════════════════════════════════
+			function runUnitTests() {
+				let passed = 0,
+					failed = 0
+				function assert(label, cond) {
+					if (cond) {
+						console.log('%c✓ ' + label, 'color:green')
+						passed++
+					} else {
+						console.log('%c✗ ' + label, 'color:red')
+						failed++
+					}
+					log(cond ? 'ok' : 'err', `Unit [${cond ? 'PASS' : 'FAIL'}] ${label}`)
+				}
+
+				// U-01: leastSquares — identity matrix → solution equals b
+				const r1 = leastSquares(
+					[
+						[1, 0, 0],
+						[0, 1, 0],
+						[0, 0, 1],
+					],
+					[6, 5, 4],
+				)
+				assert(
+					'U-01 leastSquares: identity A → solution = b',
+					Math.abs(r1[0] - 6) < 1e-9 &&
+						Math.abs(r1[1] - 5) < 1e-9 &&
+						Math.abs(r1[2] - 4) < 1e-9,
+				)
+
+				// U-02: mse — symmetric residuals → (2²+2²)/2 = 4
+				assert(
+					'U-02 mse: [3,3] vs [1,5] = 4.0',
+					Math.abs(mse([3, 3], [1, 5]) - 4.0) < 1e-9,
+				)
+
+				// U-03: rSquared — perfect prediction → 1.0
+				assert(
+					'U-03 rSquared: perfect fit = 1.0',
+					rSquared([1, 2, 3], [1, 2, 3]) === 1.0,
+				)
+
+				// U-04: normalize — all values in [0,1]
+				const { Xn } = normalize([
+					[0, 10],
+					[5, 20],
+					[10, 30],
+				])
+				assert(
+					'U-04 normalize: all values in [0,1]',
+					Xn.every(row => row.every(v => v >= 0 && v <= 1)),
+				)
+
+				// U-05: buildPoly — [1, xi, xj, xi*xj, xi², xj²]
+				const p = buildPoly(2, 3)
+				assert(
+					'U-05 buildPoly(2,3) = [1,2,3,6,4,9]',
+					JSON.stringify(p) === '[1,2,3,6,4,9]',
+				)
+
+				// U-06: predictSingle with null model → returns null (no throw)
+				const savedModel = APP.model
+				APP.model = null
+				let result = null,
+					threw = false
+				try {
+					result = predictSingle(0, 0, 0)
+				} catch (e) {
+					threw = true
+				}
+				APP.model = savedModel
+				assert(
+					'U-06 predictSingle(null model) → null, no throw',
+					result === null && !threw,
+				)
+
+				console.log(`\n=== Unit Tests: ${passed} passed, ${failed} failed ===`)
+				log(
+					'ok',
+					`Unit tests завершено: ${passed} пройдено / ${failed} не пройдено`,
+				)
+				return { passed, failed }
+			}
+			window.runUnitTests = runUnitTests // expose globally
 			;(function init() {
 				loadSettings()
 				log('ok', '══════════════════════════════════════')
-				log('ok', `  SnowCannon AI v${APP.config.version || '1.0.0'} запущено`)
+				log('ok', `  SnowCannon AI v${APP.config.version || '1.1.0'} запущено`)
 				log('ok', '  МГВА з критерієм балансу змінних')
+				log('ok', '  Виправлення: BUG-001, BUG-002')
 				log('ok', '══════════════════════════════════════')
 				log('info', 'Платформа: ' + navigator.userAgent.substring(0, 60))
 				log('info', 'Завантажуйте дані або натисніть "Зразкові дані"')
