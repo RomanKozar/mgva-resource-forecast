@@ -1,0 +1,2691 @@
+<!doctype html>
+<html lang="uk">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>SnowCannon AI — МГВА Прогноз Ресурсів</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Exo+2:wght@300;400;500;600&display=swap"
+			rel="stylesheet"
+		/>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+		<style>
+			:root {
+				--bg-deep: #010a18;
+				--bg-dark: #061222;
+				--bg-card: #0b1d38;
+				--bg-card2: #0e2348;
+				--bg-input: #0a1930;
+				--border: #1a3a6a;
+				--border-glow: #2563eb55;
+				--accent: #2563eb;
+				--accent2: #1d4ed8;
+				--glow: #3b82f6;
+				--glow-soft: #3b82f622;
+				--light: #93c5fd;
+				--ice: #bfdbfe;
+				--text: #dbeafe;
+				--text-dim: #6b9fd4;
+				--text-muted: #3d6a99;
+				--success: #10b981;
+				--warn: #f59e0b;
+				--danger: #ef4444;
+				--snow: #e0f2fe;
+			}
+
+			* {
+				margin: 0;
+				padding: 0;
+				box-sizing: border-box;
+			}
+
+			body {
+				font-family: 'Exo 2', sans-serif;
+				background: var(--bg-deep);
+				color: var(--text);
+				min-height: 100vh;
+				overflow-x: hidden;
+				position: relative;
+			}
+
+			/* ─── SNOW CANVAS ─── */
+			#snowCanvas {
+				position: fixed;
+				top: 0;
+				left: 0;
+				width: 100%;
+				height: 100%;
+				pointer-events: none;
+				z-index: 0;
+				opacity: 0.35;
+			}
+
+			/* ─── LAYOUT ─── */
+			.app-wrapper {
+				position: relative;
+				z-index: 1;
+				max-width: 1280px;
+				margin: 0 auto;
+				padding: 0 20px 40px;
+			}
+
+			/* ─── HEADER ─── */
+			header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 28px 0 20px;
+				border-bottom: 1px solid var(--border);
+				margin-bottom: 24px;
+			}
+
+			.logo {
+				display: flex;
+				align-items: center;
+				gap: 14px;
+			}
+
+			.logo-icon {
+				width: 48px;
+				height: 48px;
+				background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
+				border-radius: 12px;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				font-size: 24px;
+				box-shadow: 0 0 20px #2563eb66;
+			}
+
+			.logo-text h1 {
+				font-family: 'Orbitron', monospace;
+				font-size: 20px;
+				font-weight: 700;
+				letter-spacing: 2px;
+				color: var(--ice);
+				text-shadow: 0 0 20px #3b82f688;
+			}
+
+			.logo-text span {
+				font-size: 11px;
+				color: var(--text-dim);
+				letter-spacing: 3px;
+				text-transform: uppercase;
+			}
+
+			.header-right {
+				display: flex;
+				align-items: center;
+				gap: 12px;
+			}
+
+			.version-badge {
+				font-family: 'Orbitron', monospace;
+				font-size: 10px;
+				color: var(--glow);
+				background: var(--glow-soft);
+				border: 1px solid var(--border);
+				padding: 4px 10px;
+				border-radius: 20px;
+				letter-spacing: 1px;
+			}
+
+			.status-dot {
+				width: 8px;
+				height: 8px;
+				background: var(--success);
+				border-radius: 50%;
+				box-shadow: 0 0 8px var(--success);
+				animation: pulse 2s infinite;
+			}
+
+			@keyframes pulse {
+				0%,
+				100% {
+					opacity: 1;
+				}
+				50% {
+					opacity: 0.4;
+				}
+			}
+
+			/* ─── TABS ─── */
+			.tabs {
+				display: flex;
+				gap: 4px;
+				margin-bottom: 24px;
+				background: var(--bg-card);
+				padding: 6px;
+				border-radius: 14px;
+				border: 1px solid var(--border);
+				flex-wrap: wrap;
+			}
+
+			.tab-btn {
+				flex: 1;
+				min-width: 90px;
+				padding: 10px 16px;
+				background: transparent;
+				border: none;
+				border-radius: 10px;
+				color: var(--text-dim);
+				font-family: 'Exo 2', sans-serif;
+				font-size: 13px;
+				font-weight: 500;
+				cursor: pointer;
+				transition: all 0.25s;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				gap: 6px;
+				letter-spacing: 0.5px;
+			}
+
+			.tab-btn:hover {
+				color: var(--light);
+				background: var(--glow-soft);
+			}
+
+			.tab-btn.active {
+				background: linear-gradient(135deg, var(--accent2), var(--accent));
+				color: white;
+				box-shadow: 0 4px 16px #2563eb44;
+				font-weight: 600;
+			}
+
+			/* ─── PANELS ─── */
+			.panel {
+				display: none;
+			}
+			.panel.active {
+				display: block;
+				animation: fadeIn 0.3s ease;
+			}
+
+			@keyframes fadeIn {
+				from {
+					opacity: 0;
+					transform: translateY(6px);
+				}
+				to {
+					opacity: 1;
+					transform: translateY(0);
+				}
+			}
+
+			/* ─── CARDS ─── */
+			.card {
+				background: var(--bg-card);
+				border: 1px solid var(--border);
+				border-radius: 16px;
+				padding: 24px;
+				margin-bottom: 20px;
+				position: relative;
+				overflow: hidden;
+			}
+
+			.card::before {
+				content: '';
+				position: absolute;
+				top: 0;
+				left: 0;
+				right: 0;
+				height: 1px;
+				background: linear-gradient(
+					90deg,
+					transparent,
+					var(--glow) 44,
+					transparent
+				);
+			}
+
+			.card-title {
+				font-family: 'Orbitron', monospace;
+				font-size: 13px;
+				font-weight: 600;
+				color: var(--light);
+				letter-spacing: 2px;
+				text-transform: uppercase;
+				margin-bottom: 18px;
+				display: flex;
+				align-items: center;
+				gap: 8px;
+			}
+
+			.card-title::before {
+				content: '';
+				width: 3px;
+				height: 16px;
+				background: linear-gradient(to bottom, var(--accent), var(--glow));
+				border-radius: 2px;
+				display: block;
+			}
+
+			/* ─── GRID ─── */
+			.grid-2 {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 20px;
+			}
+			.grid-3 {
+				display: grid;
+				grid-template-columns: 1fr 1fr 1fr;
+				gap: 20px;
+			}
+
+			@media (max-width: 768px) {
+				.grid-2,
+				.grid-3 {
+					grid-template-columns: 1fr;
+				}
+			}
+
+			/* ─── FORM ELEMENTS ─── */
+			label {
+				display: block;
+				font-size: 12px;
+				color: var(--text-dim);
+				letter-spacing: 1px;
+				text-transform: uppercase;
+				margin-bottom: 6px;
+				font-weight: 500;
+			}
+
+			input,
+			select,
+			textarea {
+				width: 100%;
+				background: var(--bg-input);
+				border: 1px solid var(--border);
+				border-radius: 10px;
+				padding: 10px 14px;
+				color: var(--text);
+				font-family: 'Exo 2', sans-serif;
+				font-size: 14px;
+				transition: all 0.2s;
+				outline: none;
+				margin-bottom: 16px;
+			}
+
+			input:focus,
+			select:focus,
+			textarea:focus {
+				border-color: var(--accent);
+				box-shadow: 0 0 0 3px var(--glow-soft);
+			}
+
+			input.error {
+				border-color: var(--danger);
+			}
+
+			.field-group {
+				margin-bottom: 4px;
+			}
+			.error-hint {
+				font-size: 11px;
+				color: var(--danger);
+				margin-top: -12px;
+				margin-bottom: 12px;
+				display: none;
+			}
+			.error-hint.show {
+				display: block;
+			}
+
+			/* ─── BUTTONS ─── */
+			.btn {
+				padding: 11px 22px;
+				border: none;
+				border-radius: 10px;
+				font-family: 'Exo 2', sans-serif;
+				font-size: 14px;
+				font-weight: 600;
+				cursor: pointer;
+				transition: all 0.2s;
+				letter-spacing: 0.5px;
+				display: inline-flex;
+				align-items: center;
+				gap: 8px;
+			}
+
+			.btn-primary {
+				background: linear-gradient(135deg, #1d4ed8, #2563eb);
+				color: white;
+				box-shadow: 0 4px 14px #2563eb44;
+			}
+
+			.btn-primary:hover {
+				transform: translateY(-1px);
+				box-shadow: 0 6px 20px #2563eb66;
+			}
+
+			.btn-secondary {
+				background: var(--bg-card2);
+				color: var(--light);
+				border: 1px solid var(--border);
+			}
+
+			.btn-secondary:hover {
+				background: var(--glow-soft);
+				border-color: var(--glow);
+			}
+
+			.btn-success {
+				background: linear-gradient(135deg, #059669, #10b981);
+				color: white;
+				box-shadow: 0 4px 14px #10b98144;
+			}
+
+			.btn-danger {
+				background: linear-gradient(135deg, #b91c1c, #ef4444);
+				color: white;
+			}
+
+			.btn:disabled {
+				opacity: 0.4;
+				cursor: not-allowed;
+				transform: none !important;
+				box-shadow: none !important;
+			}
+
+			/* ─── TABLE ─── */
+			.data-table-wrap {
+				overflow-x: auto;
+				border-radius: 10px;
+				border: 1px solid var(--border);
+			}
+
+			table {
+				width: 100%;
+				border-collapse: collapse;
+				font-size: 13px;
+			}
+
+			thead th {
+				background: var(--bg-card2);
+				padding: 11px 14px;
+				text-align: left;
+				color: var(--light);
+				font-family: 'Orbitron', monospace;
+				font-size: 10px;
+				letter-spacing: 1.5px;
+				text-transform: uppercase;
+				border-bottom: 1px solid var(--border);
+			}
+
+			tbody tr {
+				border-bottom: 1px solid #1a3a6a44;
+				transition: background 0.15s;
+			}
+
+			tbody tr:hover {
+				background: var(--glow-soft);
+			}
+
+			tbody td {
+				padding: 10px 14px;
+				color: var(--text);
+			}
+
+			tbody tr:last-child {
+				border-bottom: none;
+			}
+
+			/* ─── METRIC CARDS ─── */
+			.metrics-row {
+				display: grid;
+				grid-template-columns: repeat(4, 1fr);
+				gap: 16px;
+				margin-bottom: 20px;
+			}
+
+			@media (max-width: 900px) {
+				.metrics-row {
+					grid-template-columns: 1fr 1fr;
+				}
+			}
+
+			.metric-card {
+				background: var(--bg-card);
+				border: 1px solid var(--border);
+				border-radius: 14px;
+				padding: 18px;
+				text-align: center;
+				position: relative;
+				overflow: hidden;
+			}
+
+			.metric-card.highlight {
+				border-color: var(--accent);
+				box-shadow: 0 0 20px var(--glow-soft);
+			}
+
+			.metric-label {
+				font-size: 10px;
+				letter-spacing: 2px;
+				text-transform: uppercase;
+				color: var(--text-muted);
+				margin-bottom: 8px;
+			}
+
+			.metric-value {
+				font-family: 'Orbitron', monospace;
+				font-size: 22px;
+				font-weight: 700;
+				color: var(--ice);
+			}
+
+			.metric-value.green {
+				color: var(--success);
+			}
+			.metric-value.blue {
+				color: var(--glow);
+			}
+			.metric-value.warn {
+				color: var(--warn);
+			}
+
+			.metric-unit {
+				font-size: 11px;
+				color: var(--text-muted);
+				margin-top: 4px;
+			}
+
+			/* ─── PROGRESS ─── */
+			.progress-bar {
+				height: 8px;
+				background: var(--bg-input);
+				border-radius: 4px;
+				overflow: hidden;
+				margin: 8px 0;
+			}
+
+			.progress-fill {
+				height: 100%;
+				background: linear-gradient(90deg, #1d4ed8, #38bdf8);
+				border-radius: 4px;
+				transition: width 0.4s ease;
+				box-shadow: 0 0 8px #3b82f688;
+			}
+
+			/* ─── BADGE ─── */
+			.badge {
+				display: inline-block;
+				padding: 3px 9px;
+				border-radius: 20px;
+				font-size: 11px;
+				font-weight: 600;
+				letter-spacing: 0.5px;
+			}
+			.badge-blue {
+				background: #1d4ed822;
+				color: #60a5fa;
+				border: 1px solid #1d4ed855;
+			}
+			.badge-green {
+				background: #05966922;
+				color: #34d399;
+				border: 1px solid #05966955;
+			}
+			.badge-warn {
+				background: #d9770622;
+				color: #fbbf24;
+				border: 1px solid #d9770655;
+			}
+
+			/* ─── LOG ─── */
+			#logContainer {
+				background: #020c18;
+				border: 1px solid var(--border);
+				border-radius: 10px;
+				padding: 16px;
+				height: 400px;
+				overflow-y: auto;
+				font-family: 'Courier New', monospace;
+				font-size: 12px;
+				line-height: 1.7;
+			}
+
+			.log-entry {
+				padding: 1px 0;
+			}
+			.log-time {
+				color: var(--text-muted);
+			}
+			.log-info {
+				color: var(--text-dim);
+			}
+			.log-ok {
+				color: var(--success);
+			}
+			.log-warn {
+				color: var(--warn);
+			}
+			.log-err {
+				color: var(--danger);
+			}
+			.log-data {
+				color: #38bdf8;
+			}
+
+			/* ─── RESULT HIGHLIGHT ─── */
+			.result-box {
+				background: linear-gradient(135deg, #0c1f3d, #0e2855);
+				border: 1px solid var(--accent);
+				border-radius: 14px;
+				padding: 24px;
+				text-align: center;
+				box-shadow: 0 0 30px #2563eb22;
+			}
+
+			.result-box .big-num {
+				font-family: 'Orbitron', monospace;
+				font-size: 48px;
+				font-weight: 900;
+				background: linear-gradient(135deg, #60a5fa, #e0f2fe);
+				-webkit-background-clip: text;
+				-webkit-text-fill-color: transparent;
+				background-clip: text;
+				line-height: 1;
+			}
+
+			.result-box .big-unit {
+				font-size: 16px;
+				color: var(--text-dim);
+				margin-top: 6px;
+			}
+
+			/* ─── ALERT ─── */
+			.alert {
+				padding: 12px 16px;
+				border-radius: 10px;
+				margin-bottom: 16px;
+				font-size: 13px;
+				display: flex;
+				align-items: center;
+				gap: 10px;
+			}
+			.alert-info {
+				background: #1d4ed822;
+				border: 1px solid #1d4ed855;
+				color: #93c5fd;
+			}
+			.alert-ok {
+				background: #05966922;
+				border: 1px solid #05966955;
+				color: #34d399;
+			}
+			.alert-warn {
+				background: #d9770622;
+				border: 1px solid #d9770655;
+				color: #fbbf24;
+			}
+			.alert-err {
+				background: #ef444422;
+				border: 1px solid #ef444455;
+				color: #fca5a5;
+			}
+
+			/* ─── CHART WRAPPER ─── */
+			.chart-wrap {
+				position: relative;
+				height: 280px;
+			}
+
+			/* ─── LAYER VIZ ─── */
+			.layer-viz {
+				display: flex;
+				gap: 16px;
+				overflow-x: auto;
+				padding: 8px 0;
+			}
+
+			.layer-col {
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				gap: 8px;
+				min-width: 100px;
+			}
+
+			.layer-col-title {
+				font-size: 10px;
+				color: var(--text-muted);
+				letter-spacing: 2px;
+				text-transform: uppercase;
+			}
+
+			.node-box {
+				background: var(--bg-card2);
+				border: 1px solid var(--border);
+				border-radius: 8px;
+				padding: 6px 12px;
+				font-size: 11px;
+				color: var(--light);
+				text-align: center;
+				cursor: default;
+				transition: all 0.2s;
+			}
+
+			.node-box.best {
+				border-color: var(--accent);
+				background: #1d4ed822;
+				box-shadow: 0 0 10px #2563eb44;
+			}
+
+			/* ─── LOADING SPINNER ─── */
+			.spinner {
+				width: 20px;
+				height: 20px;
+				border: 2px solid var(--border);
+				border-top-color: var(--glow);
+				border-radius: 50%;
+				animation: spin 0.7s linear infinite;
+				display: inline-block;
+			}
+			@keyframes spin {
+				to {
+					transform: rotate(360deg);
+				}
+			}
+
+			/* ─── SCROLLBAR ─── */
+			::-webkit-scrollbar {
+				width: 6px;
+				height: 6px;
+			}
+			::-webkit-scrollbar-track {
+				background: var(--bg-dark);
+			}
+			::-webkit-scrollbar-thumb {
+				background: var(--border);
+				border-radius: 3px;
+			}
+			::-webkit-scrollbar-thumb:hover {
+				background: var(--accent);
+			}
+
+			/* ─── DIVIDER ─── */
+			.divider {
+				height: 1px;
+				background: linear-gradient(
+					90deg,
+					transparent,
+					var(--border),
+					transparent
+				);
+				margin: 20px 0;
+			}
+
+			/* ─── TOOLTIP ─── */
+			[data-tip] {
+				position: relative;
+				cursor: help;
+			}
+			[data-tip]:hover::after {
+				content: attr(data-tip);
+				position: absolute;
+				bottom: 100%;
+				left: 50%;
+				transform: translateX(-50%);
+				background: #0e2348;
+				border: 1px solid var(--border);
+				color: var(--ice);
+				padding: 6px 10px;
+				border-radius: 6px;
+				font-size: 11px;
+				white-space: nowrap;
+				z-index: 99;
+				pointer-events: none;
+			}
+
+			/* ─── FORMULA BOX ─── */
+			.formula-box {
+				background: var(--bg-input);
+				border: 1px solid var(--border);
+				border-radius: 10px;
+				padding: 16px;
+				font-family: 'Courier New', monospace;
+				font-size: 13px;
+				color: #93c5fd;
+				margin-bottom: 16px;
+				line-height: 1.8;
+			}
+
+			/* ─── COLOR SWATCH ─── */
+			.color-row {
+				display: flex;
+				gap: 12px;
+				flex-wrap: wrap;
+				margin-bottom: 16px;
+			}
+			.color-swatch {
+				width: 32px;
+				height: 32px;
+				border-radius: 8px;
+				cursor: pointer;
+				border: 2px solid transparent;
+				transition: all 0.2s;
+			}
+			.color-swatch.selected {
+				border-color: white;
+				transform: scale(1.1);
+			}
+
+			/* ─── RESPONSIVE BTN ROW ─── */
+			.btn-row {
+				display: flex;
+				gap: 10px;
+				flex-wrap: wrap;
+				align-items: center;
+			}
+		</style>
+	</head>
+	<body>
+		<canvas id="snowCanvas"></canvas>
+
+		<div class="app-wrapper">
+			<!-- HEADER -->
+			<header>
+				<div class="logo">
+					<div class="logo-icon">❄️</div>
+					<div class="logo-text">
+						<h1>SNOWCANNON AI</h1>
+						<span>МГВА · Прогноз ресурсів курорту</span>
+					</div>
+				</div>
+				<div class="header-right">
+					<span class="version-badge" id="versionBadge">v1.0.0</span>
+					<div class="status-dot" title="Система активна"></div>
+				</div>
+			</header>
+
+			<!-- TABS -->
+			<div class="tabs">
+				<button class="tab-btn active" onclick="showTab('data')">
+					📊 Дані
+				</button>
+				<button class="tab-btn" onclick="showTab('gmdh')">🧠 МГВА</button>
+				<button class="tab-btn" onclick="showTab('forecast')">
+					🔮 Прогноз
+				</button>
+				<button class="tab-btn" onclick="showTab('charts')">📈 Графіки</button>
+				<button class="tab-btn" onclick="showTab('logs')">📋 Журнал</button>
+				<button class="tab-btn" onclick="showTab('settings')">
+					⚙️ Налаштування
+				</button>
+			</div>
+
+			<!-- ══════════════════ TAB: DATA ══════════════════ -->
+			<div id="panel-data" class="panel active">
+				<div class="card">
+					<div class="card-title">
+						Навчальні дані — Параметри снігової гармати
+					</div>
+
+					<div class="alert alert-info">
+						ℹ️ Введіть або завантажте дані спостережень: температура повітря
+						(°C), відносна вологість (%), швидкість вітру (м/с) → витрата води
+						(л/год) та електроенергія (кВт·год).
+					</div>
+
+					<!-- Manual add row -->
+					<div class="grid-3">
+						<div class="field-group">
+							<label>Температура (°C)</label>
+							<input
+								type="number"
+								id="inp_temp"
+								placeholder="-10"
+								min="-30"
+								max="0"
+								step="0.1"
+							/>
+							<div class="error-hint" id="err_temp">
+								Діапазон: від -30 до 0 °C
+							</div>
+						</div>
+						<div class="field-group">
+							<label>Вологість (%)</label>
+							<input
+								type="number"
+								id="inp_hum"
+								placeholder="75"
+								min="30"
+								max="100"
+								step="1"
+							/>
+							<div class="error-hint" id="err_hum">
+								Діапазон: від 30 до 100 %
+							</div>
+						</div>
+						<div class="field-group">
+							<label>Швидкість вітру (м/с)</label>
+							<input
+								type="number"
+								id="inp_wind"
+								placeholder="3"
+								min="0"
+								max="30"
+								step="0.1"
+							/>
+							<div class="error-hint" id="err_wind">
+								Діапазон: від 0 до 30 м/с
+							</div>
+						</div>
+						<div class="field-group">
+							<label>Витрата води (л/год)</label>
+							<input
+								type="number"
+								id="inp_water"
+								placeholder="60"
+								min="0"
+								step="0.1"
+							/>
+							<div class="error-hint" id="err_water">Повинно бути > 0</div>
+						</div>
+						<div class="field-group">
+							<label>Електроенергія (кВт)</label>
+							<input
+								type="number"
+								id="inp_elec"
+								placeholder="45"
+								min="0"
+								step="0.1"
+							/>
+							<div class="error-hint" id="err_elec">Повинно бути > 0</div>
+						</div>
+						<div
+							style="display: flex; align-items: center; margin-bottom: 16px"
+						>
+							<button
+								class="btn btn-primary"
+								onclick="addRow()"
+								style="width: 100%; justify-content: center"
+							>
+								➕ Додати рядок
+							</button>
+						</div>
+					</div>
+
+					<div class="btn-row" style="margin-bottom: 18px">
+						<button class="btn btn-secondary" onclick="loadSampleData()">
+							📂 Завантажити зразкові дані
+						</button>
+						<button class="btn btn-secondary" onclick="exportCSV()">
+							💾 Зберегти CSV
+						</button>
+						<button
+							class="btn btn-secondary"
+							onclick="document.getElementById('csvFile').click()"
+						>
+							📤 Імпортувати CSV
+						</button>
+						<button
+							class="btn btn-danger"
+							onclick="clearData()"
+							style="margin-left: auto"
+						>
+							🗑️ Очистити
+						</button>
+						<input
+							type="file"
+							id="csvFile"
+							accept=".csv,.json"
+							style="display: none"
+							onchange="importFile(event)"
+						/>
+					</div>
+
+					<div class="data-table-wrap">
+						<table id="dataTable">
+							<thead>
+								<tr>
+									<th>#</th>
+									<th>Темп. (°C)</th>
+									<th>Вологість (%)</th>
+									<th>Вітер (м/с)</th>
+									<th>Вода (л/год)</th>
+									<th>Ел-гія (кВт)</th>
+									<th></th>
+								</tr>
+							</thead>
+							<tbody id="dataBody"></tbody>
+						</table>
+					</div>
+
+					<div
+						style="
+							margin-top: 14px;
+							display: flex;
+							gap: 12px;
+							align-items: center;
+						"
+					>
+						<span id="rowCount" class="badge badge-blue">0 рядків</span>
+						<span
+							id="dataStatus"
+							style="font-size: 12px; color: var(--text-muted)"
+							>Додайте або завантажте дані для початку роботи</span
+						>
+					</div>
+				</div>
+
+				<!-- Stats preview -->
+				<div class="metrics-row" id="statsRow" style="display: none">
+					<div class="metric-card">
+						<div class="metric-label">Рядків даних</div>
+						<div class="metric-value blue" id="stat_n">—</div>
+					</div>
+					<div class="metric-card">
+						<div class="metric-label">Темп. (середня)</div>
+						<div class="metric-value" id="stat_temp">—</div>
+						<div class="metric-unit">°C</div>
+					</div>
+					<div class="metric-card">
+						<div class="metric-label">Вода (середня)</div>
+						<div class="metric-value green" id="stat_water">—</div>
+						<div class="metric-unit">л/год</div>
+					</div>
+					<div class="metric-card">
+						<div class="metric-label">Ел-гія (середня)</div>
+						<div class="metric-value warn" id="stat_elec">—</div>
+						<div class="metric-unit">кВт</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- ══════════════════ TAB: GMDH ══════════════════ -->
+			<div id="panel-gmdh" class="panel">
+				<div class="grid-2">
+					<div class="card">
+						<div class="card-title">Параметри МГВА</div>
+						<label data-tip="Кількість шарів у процедурі самоорганізації"
+							>Макс. кількість шарів</label
+						>
+						<input type="number" id="maxLayers" value="4" min="1" max="10" />
+						<label
+							data-tip="Співвідношення навчальної/тестової вибірки для критерію балансу"
+							>Частка навчальної вибірки</label
+						>
+						<input
+							type="number"
+							id="trainRatio"
+							value="0.7"
+							min="0.5"
+							max="0.9"
+							step="0.05"
+						/>
+						<label
+							data-tip="Кількість кращих нейронів, що переходять до наступного шару"
+							>Відбір кращих нейронів (F)</label
+						>
+						<input type="number" id="selectionF" value="3" min="1" max="10" />
+						<label>Цільова змінна</label>
+						<select id="targetVar">
+							<option value="water">Витрата води (л/год)</option>
+							<option value="elec">Електроенергія (кВт)</option>
+						</select>
+
+						<div class="card-title" style="margin-top: 4px">
+							Критерій балансу змінних
+						</div>
+						<div class="formula-box">
+							Δ(A,B) = MSE<sub>B</sub>(â_A) + |MSE<sub>A</sub>(â_A) −
+							MSE<sub>B</sub>(â_A)|<br />
+							де â_A — коефіцієнти, навчені на підвибірці A,<br />
+							MSE<sub>B</sub> — похибка на незалежній підвибірці B.<br />
+							Обирається часткове описання з мін. Δ.
+						</div>
+
+						<button
+							class="btn btn-primary"
+							id="trainBtn"
+							onclick="runGMDH()"
+							style="width: 100%; justify-content: center"
+						>
+							▶ Запустити навчання МГВА
+						</button>
+					</div>
+
+					<div class="card">
+						<div class="card-title">Хід навчання</div>
+						<div id="trainingStatus">
+							<div class="alert alert-info">
+								Натисніть "Запустити навчання" після завантаження даних.
+							</div>
+						</div>
+						<div id="layerProgress" style="display: none">
+							<div
+								id="layerLog"
+								style="font-size: 12px; color: var(--text-dim); line-height: 2"
+							></div>
+						</div>
+					</div>
+				</div>
+
+				<!-- Model structure visualization -->
+				<div class="card" id="modelCard" style="display: none">
+					<div class="card-title">Структура моделі МГВА</div>
+					<div class="layer-viz" id="layerViz"></div>
+				</div>
+
+				<!-- Model quality metrics -->
+				<div class="metrics-row" id="modelMetrics" style="display: none">
+					<div class="metric-card highlight">
+						<div class="metric-label">MSE (навчальна)</div>
+						<div class="metric-value green" id="mse_train">—</div>
+					</div>
+					<div class="metric-card">
+						<div class="metric-label">MSE (тестова)</div>
+						<div class="metric-value blue" id="mse_test">—</div>
+					</div>
+					<div class="metric-card">
+						<div class="metric-label">Шарів МГВА</div>
+						<div class="metric-value" id="total_layers">—</div>
+					</div>
+					<div class="metric-card">
+						<div class="metric-label">R² (точність)</div>
+						<div class="metric-value warn" id="r_squared">—</div>
+					</div>
+				</div>
+
+				<div class="card" id="bestModelCard" style="display: none">
+					<div class="card-title">Оптимальна модель</div>
+					<div class="formula-box" id="bestFormula">—</div>
+					<div id="coeffTable"></div>
+				</div>
+			</div>
+
+			<!-- ══════════════════ TAB: FORECAST ══════════════════ -->
+			<div id="panel-forecast" class="panel">
+				<div class="grid-2">
+					<div class="card">
+						<div class="card-title">Вхідні дані прогнозу</div>
+						<div class="alert alert-info" id="forecastAlert">
+							⚠️ Спочатку необхідно навчити модель МГВА на вкладці «МГВА».
+						</div>
+
+						<label>Температура повітря (°C)</label>
+						<input
+							type="range"
+							id="fc_temp"
+							min="-25"
+							max="0"
+							value="-8"
+							step="0.5"
+							oninput="updateSlider('fc_temp', 'fc_temp_val')"
+						/>
+						<div
+							style="
+								display: flex;
+								justify-content: space-between;
+								margin-top: -12px;
+								margin-bottom: 16px;
+							"
+						>
+							<span style="font-size: 12px; color: var(--text-muted)"
+								>-25°C</span
+							>
+							<span
+								style="
+									font-size: 16px;
+									color: var(--ice);
+									font-family: 'Orbitron', monospace;
+								"
+								id="fc_temp_val"
+								>-8.0°C</span
+							>
+							<span style="font-size: 12px; color: var(--text-muted)">0°C</span>
+						</div>
+
+						<label>Відносна вологість (%)</label>
+						<input
+							type="range"
+							id="fc_hum"
+							min="30"
+							max="100"
+							value="70"
+							oninput="updateSlider('fc_hum', 'fc_hum_val')"
+						/>
+						<div
+							style="
+								display: flex;
+								justify-content: space-between;
+								margin-top: -12px;
+								margin-bottom: 16px;
+							"
+						>
+							<span style="font-size: 12px; color: var(--text-muted)">30%</span>
+							<span
+								style="
+									font-size: 16px;
+									color: var(--ice);
+									font-family: 'Orbitron', monospace;
+								"
+								id="fc_hum_val"
+								>70%</span
+							>
+							<span style="font-size: 12px; color: var(--text-muted)"
+								>100%</span
+							>
+						</div>
+
+						<label>Швидкість вітру (м/с)</label>
+						<input
+							type="range"
+							id="fc_wind"
+							min="0"
+							max="20"
+							value="3"
+							step="0.5"
+							oninput="updateSlider('fc_wind', 'fc_wind_val')"
+						/>
+						<div
+							style="
+								display: flex;
+								justify-content: space-between;
+								margin-top: -12px;
+								margin-bottom: 16px;
+							"
+						>
+							<span style="font-size: 12px; color: var(--text-muted)">0</span>
+							<span
+								style="
+									font-size: 16px;
+									color: var(--ice);
+									font-family: 'Orbitron', monospace;
+								"
+								id="fc_wind_val"
+								>3.0 м/с</span
+							>
+							<span style="font-size: 12px; color: var(--text-muted)"
+								>20 м/с</span
+							>
+						</div>
+
+						<label>Тривалість роботи (годин)</label>
+						<input
+							type="number"
+							id="fc_hours"
+							value="8"
+							min="1"
+							max="24"
+							step="1"
+						/>
+
+						<button
+							class="btn btn-success"
+							onclick="makeForecast()"
+							style="
+								width: 100%;
+								justify-content: center;
+								font-size: 16px;
+								padding: 14px;
+							"
+						>
+							❄️ Розрахувати прогноз
+						</button>
+					</div>
+
+					<div class="card">
+						<div class="card-title">Результат прогнозу</div>
+						<div id="forecastResult">
+							<div class="alert alert-warn">Прогноз ще не розраховано.</div>
+						</div>
+					</div>
+				</div>
+
+				<!-- Batch forecast -->
+				<div class="card">
+					<div class="card-title">Пакетний прогноз (кілька сценаріїв)</div>
+					<div class="alert alert-info">
+						Введіть кілька рядків у форматі:
+						<code style="color: #93c5fd"
+							>температура,вологість,вітер,години</code
+						>
+						— по одному на рядок
+					</div>
+					<textarea
+						id="batchInput"
+						rows="5"
+						placeholder="-5, 80, 2, 8&#10;-10, 70, 3, 10&#10;-15, 65, 1, 12"
+					></textarea>
+					<button class="btn btn-primary" onclick="batchForecast()">
+						📊 Розрахувати всі сценарії
+					</button>
+					<div id="batchResult" style="margin-top: 16px"></div>
+				</div>
+			</div>
+
+			<!-- ══════════════════ TAB: CHARTS ══════════════════ -->
+			<div id="panel-charts" class="panel">
+				<div class="grid-2">
+					<div class="card">
+						<div class="card-title">Температура → Витрата води</div>
+						<div class="chart-wrap"><canvas id="chart_tw"></canvas></div>
+					</div>
+					<div class="card">
+						<div class="card-title">Вологість → Електроенергія</div>
+						<div class="chart-wrap"><canvas id="chart_he"></canvas></div>
+					</div>
+				</div>
+
+				<div class="card">
+					<div class="card-title">
+						Навчальна vs Тестова похибка по шарах МГВА
+					</div>
+					<div class="chart-wrap"><canvas id="chart_layers"></canvas></div>
+				</div>
+
+				<div class="grid-2">
+					<div class="card">
+						<div class="card-title">Фактичні vs Прогнозовані значення</div>
+						<div class="chart-wrap"><canvas id="chart_fit"></canvas></div>
+					</div>
+					<div class="card">
+						<div class="card-title">Розподіл залишків</div>
+						<div class="chart-wrap"><canvas id="chart_residuals"></canvas></div>
+					</div>
+				</div>
+
+				<div style="text-align: center; margin-top: 8px">
+					<button class="btn btn-secondary" onclick="updateCharts()">
+						🔄 Оновити графіки
+					</button>
+					<button
+						class="btn btn-secondary"
+						onclick="exportReport()"
+						style="margin-left: 8px"
+					>
+						📄 Сформувати звіт
+					</button>
+				</div>
+			</div>
+
+			<!-- ══════════════════ TAB: LOGS ══════════════════ -->
+			<div id="panel-logs" class="panel">
+				<div class="card">
+					<div class="card-title">Журнал подій програми</div>
+					<div id="logContainer"></div>
+					<div class="btn-row" style="margin-top: 14px">
+						<button class="btn btn-secondary" onclick="clearLog()">
+							🗑️ Очистити журнал
+						</button>
+						<button class="btn btn-primary" onclick="downloadLog()">
+							💾 Зберегти .log файл
+						</button>
+						<span
+							style="
+								font-size: 12px;
+								color: var(--text-muted);
+								margin-left: auto;
+							"
+							id="logCount"
+							>0 записів</span
+						>
+					</div>
+				</div>
+			</div>
+
+			<!-- ══════════════════ TAB: SETTINGS ══════════════════ -->
+			<div id="panel-settings" class="panel">
+				<div class="grid-2">
+					<div class="card">
+						<div class="card-title">Налаштування програми</div>
+						<div class="alert alert-info">
+							Конфігурація зберігається у
+							<code style="color: #93c5fd">config.json</code> (симульовано у
+							localStorage)
+						</div>
+
+						<label>Назва програми</label>
+						<input type="text" id="cfg_appName" value="SnowCannon AI" />
+						<label>Версія</label>
+						<input type="text" id="cfg_version" value="1.0.0" />
+						<label>Мова інтерфейсу</label>
+						<select id="cfg_lang">
+							<option value="uk" selected>🇺🇦 Українська</option>
+							<option value="en">🇬🇧 English</option>
+						</select>
+						<label>Стандартний шлях збереження</label>
+						<input type="text" id="cfg_savePath" value="./data/" />
+						<label>Поріг попередження (MSE)</label>
+						<input type="number" id="cfg_mseThreshold" value="5.0" step="0.1" />
+					</div>
+
+					<div class="card">
+						<div class="card-title">Колір акцент-елементів</div>
+						<label>Оберіть колірну схему інтерфейсу</label>
+						<div class="color-row">
+							<div
+								class="color-swatch selected"
+								style="background: linear-gradient(135deg, #1d4ed8, #38bdf8)"
+								onclick="setColorScheme('blue', this)"
+								title="Арктичний синій"
+							></div>
+							<div
+								class="color-swatch"
+								style="background: linear-gradient(135deg, #0891b2, #06b6d4)"
+								onclick="setColorScheme('cyan', this)"
+								title="Льодовий блакитний"
+							></div>
+							<div
+								class="color-swatch"
+								style="background: linear-gradient(135deg, #5b21b6, #8b5cf6)"
+								onclick="setColorScheme('purple', this)"
+								title="Ніч"
+							></div>
+							<div
+								class="color-swatch"
+								style="background: linear-gradient(135deg, #065f46, #10b981)"
+								onclick="setColorScheme('green', this)"
+								title="Льодовик"
+							></div>
+							<div
+								class="color-swatch"
+								style="background: linear-gradient(135deg, #7c2d12, #f97316)"
+								onclick="setColorScheme('orange', this)"
+								title="Захід сонця"
+							></div>
+						</div>
+
+						<div class="divider"></div>
+						<div class="card-title">Параметри за замовчуванням МГВА</div>
+						<label>Макс. шарів за замовчуванням</label>
+						<input type="number" id="cfg_defLayers" value="4" />
+						<label>Частка навчальної вибірки</label>
+						<input type="number" id="cfg_defRatio" value="0.7" step="0.05" />
+
+						<div class="btn-row" style="margin-top: 8px">
+							<button class="btn btn-primary" onclick="saveSettings()">
+								💾 Зберегти налаштування
+							</button>
+							<button class="btn btn-secondary" onclick="loadSettings()">
+								🔄 Відновити
+							</button>
+						</div>
+					</div>
+				</div>
+
+				<div class="card">
+					<div class="card-title">Поточна конфігурація (config.json)</div>
+					<div
+						class="formula-box"
+						id="configPreview"
+						style="white-space: pre; overflow: auto; max-height: 200px"
+					></div>
+				</div>
+			</div>
+		</div>
+		<!-- end app-wrapper -->
+
+		<!-- ════════════════════════════════ SCRIPTS ════════════════════════════════ -->
+		<script>
+			'use strict'
+
+			// ═══════════════════════════════════════════════
+			//  APP STATE
+			// ═══════════════════════════════════════════════
+			const APP = {
+				version: '1.0.0',
+				data: [], // [{temp,hum,wind,water,elec}]
+				model: null, // trained GMDH model
+				logs: [],
+				charts: {},
+				config: {},
+			}
+
+			// ═══════════════════════════════════════════════
+			//  CONFIG
+			// ═══════════════════════════════════════════════
+			const DEFAULT_CONFIG = {
+				appName: 'SnowCannon AI',
+				version: '1.0.0',
+				lang: 'uk',
+				savePath: './data/',
+				mseThreshold: 5.0,
+				colorScheme: 'blue',
+				defaultMaxLayers: 4,
+				defaultTrainRatio: 0.7,
+				defaultSelectionF: 3,
+			}
+
+			function loadSettings() {
+				const raw = localStorage.getItem('snowcannon_config')
+				APP.config = raw ? JSON.parse(raw) : { ...DEFAULT_CONFIG }
+				applyConfig()
+				log('ok', 'Конфігурацію завантажено')
+				renderConfigPreview()
+			}
+
+			function saveSettings() {
+				APP.config = {
+					appName: document.getElementById('cfg_appName').value,
+					version: document.getElementById('cfg_version').value,
+					lang: document.getElementById('cfg_lang').value,
+					savePath: document.getElementById('cfg_savePath').value,
+					mseThreshold: parseFloat(
+						document.getElementById('cfg_mseThreshold').value,
+					),
+					colorScheme: APP.config.colorScheme || 'blue',
+					defaultMaxLayers: parseInt(
+						document.getElementById('cfg_defLayers').value,
+					),
+					defaultTrainRatio: parseFloat(
+						document.getElementById('cfg_defRatio').value,
+					),
+					defaultSelectionF: APP.config.defaultSelectionF || 3,
+				}
+				localStorage.setItem('snowcannon_config', JSON.stringify(APP.config))
+				applyConfig()
+				log('ok', 'Конфігурацію збережено у config.json (localStorage)')
+				renderConfigPreview()
+				showAlert('⚙️ Налаштування збережено!', 'ok')
+			}
+
+			function applyConfig() {
+				const c = APP.config
+				document.getElementById('cfg_appName').value =
+					c.appName || DEFAULT_CONFIG.appName
+				document.getElementById('cfg_version').value =
+					c.version || DEFAULT_CONFIG.version
+				document.getElementById('cfg_lang').value = c.lang || 'uk'
+				document.getElementById('cfg_savePath').value = c.savePath || './data/'
+				document.getElementById('cfg_mseThreshold').value =
+					c.mseThreshold ?? 5.0
+				document.getElementById('cfg_defLayers').value = c.defaultMaxLayers || 4
+				document.getElementById('cfg_defRatio').value =
+					c.defaultTrainRatio || 0.7
+				document.getElementById('versionBadge').textContent =
+					'v' + (c.version || '1.0.0')
+			}
+
+			function renderConfigPreview() {
+				document.getElementById('configPreview').textContent = JSON.stringify(
+					APP.config,
+					null,
+					2,
+				)
+			}
+
+			function setColorScheme(scheme, el) {
+				document
+					.querySelectorAll('.color-swatch')
+					.forEach(s => s.classList.remove('selected'))
+				el.classList.add('selected')
+				APP.config.colorScheme = scheme
+				const map = {
+					blue: ['#2563eb', '#1d4ed8', '#3b82f6', '#93c5fd'],
+					cyan: ['#0891b2', '#0e7490', '#06b6d4', '#a5f3fc'],
+					purple: ['#7c3aed', '#5b21b6', '#8b5cf6', '#c4b5fd'],
+					green: ['#059669', '#065f46', '#10b981', '#6ee7b7'],
+					orange: ['#ea580c', '#7c2d12', '#f97316', '#fdba74'],
+				}
+				const [accent, accent2, glow, light] = map[scheme] || map.blue
+				document.documentElement.style.setProperty('--accent', accent)
+				document.documentElement.style.setProperty('--accent2', accent2)
+				document.documentElement.style.setProperty('--glow', glow)
+				document.documentElement.style.setProperty('--light', light)
+				document.documentElement.style.setProperty('--glow-soft', glow + '22')
+			}
+
+			// ═══════════════════════════════════════════════
+			//  LOG SYSTEM
+			// ═══════════════════════════════════════════════
+			function log(type, msg) {
+				const now = new Date()
+				const ts = now.toTimeString().slice(0, 8)
+				const entry = {
+					ts,
+					type,
+					msg,
+					raw: `[${ts}] [${type.toUpperCase().padEnd(4)}] ${msg}`,
+				}
+				APP.logs.push(entry)
+				const container = document.getElementById('logContainer')
+				const div = document.createElement('div')
+				div.className = 'log-entry'
+				const cls =
+					{
+						ok: 'log-ok',
+						warn: 'log-warn',
+						err: 'log-err',
+						data: 'log-data',
+						info: 'log-info',
+					}[type] || 'log-info'
+				div.innerHTML = `<span class="log-time">[${ts}]</span> <span class="${cls}">${escHtml(msg)}</span>`
+				container.appendChild(div)
+				container.scrollTop = container.scrollHeight
+				document.getElementById('logCount').textContent =
+					APP.logs.length + ' записів'
+			}
+
+			function escHtml(s) {
+				return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+			}
+
+			function clearLog() {
+				APP.logs = []
+				document.getElementById('logContainer').innerHTML = ''
+				document.getElementById('logCount').textContent = '0 записів'
+			}
+
+			function downloadLog() {
+				const content = APP.logs.map(e => e.raw).join('\n')
+				downloadFile('snowcannon.log', content, 'text/plain')
+				log('ok', 'Журнал збережено у файл snowcannon.log')
+			}
+
+			function downloadFile(name, content, mime) {
+				const blob = new Blob([content], { type: mime })
+				const a = document.createElement('a')
+				a.href = URL.createObjectURL(blob)
+				a.download = name
+				a.click()
+			}
+
+			// ═══════════════════════════════════════════════
+			//  TAB NAVIGATION
+			// ═══════════════════════════════════════════════
+			function showTab(name) {
+				document
+					.querySelectorAll('.panel')
+					.forEach(p => p.classList.remove('active'))
+				document
+					.querySelectorAll('.tab-btn')
+					.forEach(b => b.classList.remove('active'))
+				document.getElementById('panel-' + name).classList.add('active')
+				event.currentTarget.classList.add('active')
+				if (name === 'charts') setTimeout(updateCharts, 50)
+				if (name === 'settings') renderConfigPreview()
+			}
+
+			// ═══════════════════════════════════════════════
+			//  DATA MANAGEMENT
+			// ═══════════════════════════════════════════════
+			function addRow() {
+				let ok = true
+				const fields = [
+					{
+						id: 'inp_temp',
+						err: 'err_temp',
+						min: -30,
+						max: 0,
+						label: 'Температура',
+					},
+					{
+						id: 'inp_hum',
+						err: 'err_hum',
+						min: 30,
+						max: 100,
+						label: 'Вологість',
+					},
+					{ id: 'inp_wind', err: 'err_wind', min: 0, max: 30, label: 'Вітер' },
+					{
+						id: 'inp_water',
+						err: 'err_water',
+						min: 0,
+						max: Infinity,
+						label: 'Вода',
+					},
+					{
+						id: 'inp_elec',
+						err: 'err_elec',
+						min: 0,
+						max: Infinity,
+						label: 'Ел-гія',
+					},
+				]
+				const vals = {}
+				fields.forEach(f => {
+					const el = document.getElementById(f.id)
+					const v = parseFloat(el.value)
+					const errEl = document.getElementById(f.err)
+					if (isNaN(v) || v < f.min || v > f.max) {
+						el.classList.add('error')
+						errEl.classList.add('show')
+						ok = false
+					} else {
+						el.classList.remove('error')
+						errEl.classList.remove('show')
+						vals[f.id.replace('inp_', '')] = v
+					}
+				})
+				if (!ok) {
+					log('err', 'Помилка валідації: некоректні вхідні дані')
+					return
+				}
+				APP.data.push({
+					temp: vals.temp,
+					hum: vals.hum,
+					wind: vals.wind,
+					water: vals.water,
+					elec: vals.elec,
+				})
+				log(
+					'data',
+					`Додано рядок: T=${vals.temp}°C Hum=${vals.hum}% Wind=${vals.wind} Water=${vals.water} Elec=${vals.elec}`,
+				)
+				renderTable()
+				updateStats()
+			}
+
+			function renderTable() {
+				const tbody = document.getElementById('dataBody')
+				tbody.innerHTML = ''
+				APP.data.forEach((row, i) => {
+					tbody.innerHTML += `
+      <tr>
+        <td><span class="badge badge-blue">${i + 1}</span></td>
+        <td>${row.temp.toFixed(1)}</td>
+        <td>${row.hum.toFixed(0)}</td>
+        <td>${row.wind.toFixed(1)}</td>
+        <td>${row.water.toFixed(1)}</td>
+        <td>${row.elec.toFixed(1)}</td>
+        <td><button onclick="deleteRow(${i})" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:16px;">✕</button></td>
+      </tr>`
+				})
+				document.getElementById('rowCount').textContent =
+					APP.data.length + ' рядків'
+				document.getElementById('dataStatus').textContent =
+					APP.data.length < 5
+						? 'Рекомендовано мінімум 5 рядків для навчання'
+						: '✓ Достатньо даних для МГВА'
+			}
+
+			function deleteRow(i) {
+				log('warn', `Видалено рядок ${i + 1}`)
+				APP.data.splice(i, 1)
+				renderTable()
+				updateStats()
+			}
+
+			function clearData() {
+				if (!confirm('Очистити всі дані?')) return
+				APP.data = []
+				APP.model = null
+				renderTable()
+				updateStats()
+				log('warn', 'Усі дані очищено')
+			}
+
+			function updateStats() {
+				const n = APP.data.length
+				const row = document.getElementById('statsRow')
+				if (n === 0) {
+					row.style.display = 'none'
+					return
+				}
+				row.style.display = 'grid'
+				const avg = key =>
+					(APP.data.reduce((s, r) => s + r[key], 0) / n).toFixed(1)
+				document.getElementById('stat_n').textContent = n
+				document.getElementById('stat_temp').textContent = avg('temp')
+				document.getElementById('stat_water').textContent = avg('water')
+				document.getElementById('stat_elec').textContent = avg('elec')
+			}
+
+			// ─── SAMPLE DATA ───
+			function loadSampleData() {
+				APP.data = [
+					{ temp: -2, hum: 90, wind: 1, water: 88, elec: 64 },
+					{ temp: -3, hum: 85, wind: 2, water: 82, elec: 60 },
+					{ temp: -4, hum: 83, wind: 1, water: 77, elec: 57 },
+					{ temp: -5, hum: 80, wind: 3, water: 73, elec: 54 },
+					{ temp: -6, hum: 78, wind: 2, water: 68, elec: 51 },
+					{ temp: -7, hum: 75, wind: 4, water: 63, elec: 48 },
+					{ temp: -8, hum: 73, wind: 3, water: 59, elec: 45 },
+					{ temp: -9, hum: 70, wind: 2, water: 55, elec: 43 },
+					{ temp: -10, hum: 68, wind: 5, water: 51, elec: 40 },
+					{ temp: -11, hum: 65, wind: 3, water: 47, elec: 38 },
+					{ temp: -12, hum: 65, wind: 4, water: 44, elec: 36 },
+					{ temp: -13, hum: 62, wind: 2, water: 41, elec: 34 },
+					{ temp: -14, hum: 60, wind: 3, water: 38, elec: 32 },
+					{ temp: -15, hum: 58, wind: 6, water: 35, elec: 31 },
+					{ temp: -16, hum: 55, wind: 4, water: 33, elec: 29 },
+					{ temp: -18, hum: 52, wind: 3, water: 30, elec: 27 },
+					{ temp: -20, hum: 50, wind: 2, water: 27, elec: 26 },
+					{ temp: -3, hum: 92, wind: 1, water: 84, elec: 61 },
+					{ temp: -6, hum: 72, wind: 5, water: 66, elec: 49 },
+					{ temp: -9, hum: 80, wind: 1, water: 58, elec: 44 },
+				]
+				log('ok', `Завантажено ${APP.data.length} зразкових записів`)
+				renderTable()
+				updateStats()
+			}
+
+			// ─── CSV / JSON ───
+			function exportCSV() {
+				if (!APP.data.length) {
+					log('warn', 'Немає даних для збереження')
+					return
+				}
+				const header = 'temp,hum,wind,water,elec'
+				const rows = APP.data.map(
+					r => `${r.temp},${r.hum},${r.wind},${r.water},${r.elec}`,
+				)
+				downloadFile(
+					'snowcannon_data.csv',
+					[header, ...rows].join('\n'),
+					'text/csv',
+				)
+				log('ok', `CSV збережено (${APP.data.length} рядків)`)
+			}
+
+			function importFile(event) {
+				const file = event.target.files[0]
+				if (!file) return
+				const reader = new FileReader()
+				reader.onload = e => {
+					try {
+						if (file.name.endsWith('.json')) {
+							APP.data = JSON.parse(e.target.result)
+						} else {
+							const lines = e.target.result.trim().split('\n')
+							const start = lines[0].includes('temp') ? 1 : 0
+							APP.data = lines
+								.slice(start)
+								.map(l => {
+									const [temp, hum, wind, water, elec] = l
+										.split(',')
+										.map(Number)
+									return { temp, hum, wind, water, elec }
+								})
+								.filter(r => !isNaN(r.temp))
+						}
+						log('ok', `Імпортовано ${APP.data.length} рядків з ${file.name}`)
+						renderTable()
+						updateStats()
+					} catch (err) {
+						log('err', 'Помилка читання файлу: ' + err.message)
+						showAlert('Помилка читання файлу!', 'err')
+					}
+				}
+				reader.readAsText(file)
+				event.target.value = ''
+			}
+
+			// ═══════════════════════════════════════════════
+			//  MATH UTILS
+			// ═══════════════════════════════════════════════
+			function leastSquares(A, b) {
+				// Normal equations: (A^T A)^-1 A^T b
+				const n = A.length
+				const m = A[0].length
+				// Build A^T A and A^T b
+				const AtA = Array.from({ length: m }, () => new Array(m).fill(0))
+				const Atb = new Array(m).fill(0)
+				for (let i = 0; i < n; i++) {
+					for (let j = 0; j < m; j++) {
+						Atb[j] += A[i][j] * b[i]
+						for (let k = 0; k < m; k++) AtA[j][k] += A[i][j] * A[i][k]
+					}
+				}
+				return gaussianElim(AtA, Atb)
+			}
+
+			function gaussianElim(A, b) {
+				const n = A.length
+				const M = A.map((row, i) => [...row, b[i]])
+				for (let p = 0; p < n; p++) {
+					let maxRow = p
+					for (let i = p + 1; i < n; i++)
+						if (Math.abs(M[i][p]) > Math.abs(M[maxRow][p])) maxRow = i
+					;[M[p], M[maxRow]] = [M[maxRow], M[p]]
+					if (Math.abs(M[p][p]) < 1e-12) continue
+					for (let i = p + 1; i < n; i++) {
+						const f = M[i][p] / M[p][p]
+						for (let j = p; j <= n; j++) M[i][j] -= f * M[p][j]
+					}
+				}
+				const x = new Array(n).fill(0)
+				for (let i = n - 1; i >= 0; i--) {
+					x[i] = M[i][n]
+					for (let j = i + 1; j < n; j++) x[i] -= M[i][j] * x[j]
+					x[i] /= M[i][i] || 1e-12
+				}
+				return x
+			}
+
+			function buildPoly(xi, xj) {
+				// Kolmogorov-Gabor polynomial: [1, xi, xj, xi*xj, xi^2, xj^2]
+				return [1, xi, xj, xi * xj, xi * xi, xj * xj]
+			}
+
+			function mse(pred, actual) {
+				const n = pred.length
+				if (n === 0) return Infinity
+				return pred.reduce((s, p, i) => s + (p - actual[i]) ** 2, 0) / n
+			}
+
+			function rSquared(pred, actual) {
+				const mean = actual.reduce((a, b) => a + b, 0) / actual.length
+				const ssTot = actual.reduce((s, y) => s + (y - mean) ** 2, 0)
+				const ssRes = actual.reduce((s, y, i) => s + (y - pred[i]) ** 2, 0)
+				return ssTot < 1e-12 ? 1 : Math.max(0, 1 - ssRes / ssTot)
+			}
+
+			function normalize(X) {
+				const m = X[0].length
+				const mins = new Array(m).fill(Infinity)
+				const maxs = new Array(m).fill(-Infinity)
+				X.forEach(row =>
+					row.forEach((v, j) => {
+						mins[j] = Math.min(mins[j], v)
+						maxs[j] = Math.max(maxs[j], v)
+					}),
+				)
+				const ranges = maxs.map((mx, j) => mx - mins[j] || 1)
+				const Xn = X.map(row => row.map((v, j) => (v - mins[j]) / ranges[j]))
+				return { Xn, mins, maxs, ranges }
+			}
+
+			// ═══════════════════════════════════════════════
+			//  GMDH — МЕТОД ГРУПОВОГО ВРАХУВАННЯ АРГУМЕНТІВ
+			//  Критерій балансу змінних ( Івахненко)
+			// ═══════════════════════════════════════════════
+			function runGMDH() {
+				if (APP.data.length < 5) {
+					showAlert('Потрібно щонайменше 5 рядків даних!', 'warn')
+					log('warn', 'Недостатньо даних для МГВА (мінімум 5)')
+					return
+				}
+
+				const maxLayers = parseInt(document.getElementById('maxLayers').value)
+				const trainRatio = parseFloat(
+					document.getElementById('trainRatio').value,
+				)
+				const selectionF = parseInt(document.getElementById('selectionF').value)
+				const target = document.getElementById('targetVar').value // 'water' or 'elec'
+
+				log('info', `══════ СТАРТ МГВА ══════`)
+				log(
+					'info',
+					`Шарів: ${maxLayers}, trainRatio: ${trainRatio}, F: ${selectionF}, мета: ${target}`,
+				)
+
+				// Build X and y
+				const rawX = APP.data.map(r => [r.temp, r.hum, r.wind])
+				const rawY = APP.data.map(r => r[target])
+				const n = rawX.length
+
+				// Normalize inputs
+				const { Xn, mins, maxs, ranges } = normalize(rawX)
+				const yMean = rawY.reduce((a, b) => a + b, 0) / n
+				const yStd =
+					Math.sqrt(rawY.reduce((s, y) => s + (y - yMean) ** 2, 0) / n) || 1
+				const Yn = rawY.map(y => (y - yMean) / yStd)
+
+				// Train/test split for balance criterion
+				const trainN = Math.floor(n * trainRatio)
+				const indices = [...Array(n).keys()].sort(() => Math.random() - 0.5)
+				const trainIdx = indices.slice(0, trainN)
+				const testIdx = indices.slice(trainN)
+
+				log(
+					'data',
+					`Навчальна вибірка: ${trainIdx.length} зразків, тестова: ${testIdx.length} зразків`,
+				)
+
+				const trainX = trainIdx.map(i => Xn[i])
+				const trainY = trainIdx.map(i => Yn[i])
+				const testX = testIdx.map(i => Xn[i])
+				const testY = testIdx.map(i => Yn[i])
+
+				let currentFeatures = Xn.map(row => [...row]) // [n × nFeats]
+				let trainFeatures = trainIdx.map(i => [...Xn[i]])
+				let testFeatures = testIdx.map(i => [...Xn[i]])
+
+				const layerHistory = []
+				let globalBestCrit = Infinity
+				let globalBestModel = null
+				let stoppedLayer = 0
+				const layerVizData = [
+					{
+						name: 'Вхід',
+						nodes: rawX[0].map((_, i) => ['Темп.', 'Вологість', 'Вітер'][i]),
+						best: [],
+					},
+				]
+
+				for (let layer = 0; layer < maxLayers; layer++) {
+					const nFeats = trainFeatures[0].length
+					const candidates = []
+
+					// Generate all pairs
+					for (let i = 0; i < nFeats; i++) {
+						for (let j = i; j < nFeats; j++) {
+							// Build polynomial matrix for train and test
+							const trainPoly = trainFeatures.map(row =>
+								buildPoly(row[i], row[j]),
+							)
+							const testPoly = testFeatures.map(row =>
+								buildPoly(row[i], row[j]),
+							)
+
+							let coeffs
+							try {
+								coeffs = leastSquares(trainPoly, trainY)
+								if (coeffs.some(isNaN)) continue
+							} catch (e) {
+								continue
+							}
+
+							const trainPred = trainPoly.map(row =>
+								row.reduce((s, v, k) => s + v * coeffs[k], 0),
+							)
+							const testPred = testPoly.map(row =>
+								row.reduce((s, v, k) => s + v * coeffs[k], 0),
+							)
+
+							const trainErr = mse(trainPred, trainY)
+							const testErr = mse(testPred, testY)
+
+							// ── КРИТЕРІЙ БАЛАНСУ ЗМІННИХ ──
+							const balanceCrit = testErr + Math.abs(testErr - trainErr)
+
+							candidates.push({
+								i,
+								j,
+								coeffs,
+								trainErr,
+								testErr,
+								balanceCrit,
+								trainPoly,
+								testPoly,
+							})
+						}
+					}
+
+					if (!candidates.length) {
+						log('warn', `Шар ${layer + 1}: немає кандидатів`)
+						break
+					}
+
+					candidates.sort((a, b) => a.balanceCrit - b.balanceCrit)
+					const selected = candidates.slice(
+						0,
+						Math.min(selectionF, candidates.length),
+					)
+
+					const bestCand = selected[0]
+					log(
+						'ok',
+						`Шар ${layer + 1}: краще Δ=${bestCand.balanceCrit.toFixed(4)}, MSE_train=${bestCand.trainErr.toFixed(4)}, MSE_test=${bestCand.testErr.toFixed(4)}, пара (${bestCand.i},${bestCand.j})`,
+					)
+
+					layerHistory.push({
+						layer: layer + 1,
+						bestCrit: bestCand.balanceCrit,
+						trainErr: bestCand.trainErr,
+						testErr: bestCand.testErr,
+						nCandidates: candidates.length,
+						selected,
+					})
+
+					layerVizData.push({
+						name: `Шар ${layer + 1}`,
+						nodes: selected.map(c => `(${c.i},${c.j})`),
+						best: [selected[0]],
+					})
+
+					// Stopping criterion: если лучший критерий не улучшается
+					if (bestCand.balanceCrit < globalBestCrit) {
+						globalBestCrit = bestCand.balanceCrit
+						globalBestModel = {
+							...bestCand,
+							layer: layer + 1,
+							featureIdx: [bestCand.i, bestCand.j],
+							nFeats,
+							target,
+							yMean,
+							yStd,
+							mins,
+							maxs,
+							ranges,
+							trainRatio,
+							layerHistory,
+							allTrainFeatures: [...trainFeatures],
+							allTestFeatures: [...testFeatures],
+						}
+						stoppedLayer = layer + 1
+					} else {
+						log('info', `Шар ${layer + 1}: критерій не покращився → зупинка`)
+						break
+					}
+
+					// Build new feature matrix for next layer
+					const allPoly = currentFeatures.map(row =>
+						buildPoly(row[bestCand.i], row[bestCand.j]),
+					)
+					const newFeat = currentFeatures.map((row, ri) => {
+						return selected.map(c => {
+							const p = buildPoly(row[c.i], row[c.j])
+							return p.reduce((s, v, k) => s + v * c.coeffs[k], 0)
+						})
+					})
+					trainFeatures = trainIdx.map(i => newFeat[i])
+					testFeatures = testIdx.map(i => newFeat[i])
+					currentFeatures = newFeat
+				}
+
+				if (!globalBestModel) {
+					log('err', 'МГВА: не вдалося побудувати модель')
+					showAlert('Помилка побудови моделі. Перевірте дані.', 'err')
+					return
+				}
+
+				APP.model = globalBestModel
+				APP.model.currentFeatures = currentFeatures
+				APP.model.trainIdx = trainIdx
+				APP.model.testIdx = testIdx
+				APP.model.Xn = Xn
+				APP.model.Yn = Yn
+				APP.model.rawX = rawX
+				APP.model.rawY = rawY
+
+				// Compute final predictions
+				const allPoly = Xn.map(row =>
+					buildPoly(row[globalBestModel.i], row[globalBestModel.j]),
+				)
+				const allPred = allPoly.map(row => {
+					const norm = row.reduce(
+						(s, v, k) => s + v * globalBestModel.coeffs[k],
+						0,
+					)
+					return norm * yStd + yMean
+				})
+				APP.model.predictions = allPred
+				APP.model.residuals = rawY.map((y, i) => y - allPred[i])
+
+				// Compute metrics
+				const finalMseTrain = mse(
+					trainIdx.map(i => allPred[i]),
+					trainIdx.map(i => rawY[i]),
+				)
+				const finalMseTest = mse(
+					testIdx.map(i => allPred[i]),
+					testIdx.map(i => rawY[i]),
+				)
+				const r2 = rSquared(allPred, rawY)
+
+				log(
+					'ok',
+					`══ МГВА завершено ══ Шарів: ${stoppedLayer}, MSE_train=${finalMseTrain.toFixed(3)}, MSE_test=${finalMseTest.toFixed(3)}, R²=${r2.toFixed(4)}`,
+				)
+
+				renderGMDHResults(
+					globalBestModel,
+					finalMseTrain,
+					finalMseTest,
+					r2,
+					stoppedLayer,
+					layerHistory,
+					layerVizData,
+				)
+				document.getElementById('forecastAlert').textContent =
+					'✓ Модель готова. Введіть параметри прогнозу.'
+				document.getElementById('forecastAlert').className = 'alert alert-ok'
+			}
+
+			function renderGMDHResults(
+				model,
+				mseTrain,
+				mseTest,
+				r2,
+				layers,
+				layerHistory,
+				layerVizData,
+			) {
+				// Training status
+				document.getElementById('trainingStatus').innerHTML = `
+    <div class="alert alert-ok">✅ Навчання завершено успішно!</div>`
+				document.getElementById('layerProgress').style.display = 'block'
+				document.getElementById('layerLog').innerHTML = layerHistory
+					.map(
+						l =>
+							`<div>Шар ${l.layer}: <span style="color:var(--ice)">Δ=${l.bestCrit.toFixed(4)}</span> | 
+     MSE навч.=${l.trainErr.toFixed(4)} | MSE тест=${l.testErr.toFixed(4)} | 
+     кандидатів=${l.nCandidates} → відібрано 1</div>`,
+					)
+					.join('')
+
+				// Metrics
+				document.getElementById('modelMetrics').style.display = 'grid'
+				document.getElementById('mse_train').textContent = mseTrain.toFixed(3)
+				document.getElementById('mse_test').textContent = mseTest.toFixed(3)
+				document.getElementById('total_layers').textContent = layers
+				document.getElementById('r_squared').textContent = r2.toFixed(4)
+
+				// Layer visualization
+				document.getElementById('modelCard').style.display = 'block'
+				const viz = document.getElementById('layerViz')
+				viz.innerHTML = ''
+				layerVizData.forEach(col => {
+					const div = document.createElement('div')
+					div.className = 'layer-col'
+					div.innerHTML =
+						`<div class="layer-col-title">${col.name}</div>` +
+						col.nodes
+							.map(
+								(n, i) =>
+									`<div class="node-box ${col.best.length > 0 && i === 0 ? 'best' : ''}">${n}</div>`,
+							)
+							.join('')
+					viz.appendChild(div)
+				})
+
+				// Best formula
+				document.getElementById('bestModelCard').style.display = 'block'
+				const c = model.coeffs
+				const fn = n => (n >= 0 ? '+' : '') + n.toFixed(3)
+				document.getElementById('bestFormula').innerHTML =
+					`ŷ = ${c[0].toFixed(3)} ${fn(c[1])}·x<sub>${model.i + 1}</sub> ${fn(c[2])}·x<sub>${model.j + 1}</sub>
+     ${fn(c[3])}·x<sub>${model.i + 1}</sub>·x<sub>${model.j + 1}</sub> ${fn(c[4])}·x<sub>${model.i + 1}</sub>² ${fn(c[5])}·x<sub>${model.j + 1}</sub>²
+     <br><small style="color:var(--text-muted)">x₁=Темп. x₂=Вологість x₃=Вітер (нормалізовані)</small>`
+				document.getElementById('coeffTable').innerHTML = `
+    <table style="width:100%">
+      <thead><tr><th>Коефіцієнт</th><th>Значення</th><th>Опис члена</th></tr></thead>
+      <tbody>
+        ${['a₀', 'a₁', 'a₂', 'a₃', 'a₄', 'a₅']
+					.map(
+						(nm, k) => `
+          <tr><td>${nm}</td><td>${c[k].toFixed(5)}</td>
+          <td>${['константа', 'x₁', 'x₂', 'x₁·x₂', 'x₁²', 'x₂²'][k]}</td></tr>`,
+					)
+					.join('')}
+      </tbody>
+    </table>`
+			}
+
+			// ═══════════════════════════════════════════════
+			//  FORECAST
+			// ═══════════════════════════════════════════════
+			function updateSlider(id, valId) {
+				const v = parseFloat(document.getElementById(id).value)
+				const el = document.getElementById(valId)
+				if (id === 'fc_temp') el.textContent = v.toFixed(1) + '°C'
+				else if (id === 'fc_hum') el.textContent = v.toFixed(0) + '%'
+				else if (id === 'fc_wind') el.textContent = v.toFixed(1) + ' м/с'
+			}
+
+			function predictSingle(temp, hum, wind) {
+				if (!APP.model) return null
+				const m = APP.model
+				// Normalize
+				const xn = [
+					(temp - m.mins[0]) / m.ranges[0],
+					(hum - m.mins[1]) / m.ranges[1],
+					(wind - m.mins[2]) / m.ranges[2],
+				]
+				const poly = buildPoly(xn[m.i], xn[m.j])
+				const yn = poly.reduce((s, v, k) => s + v * m.coeffs[k], 0)
+				return yn * m.yStd + m.yMean
+			}
+
+			function makeForecast() {
+				if (!APP.model) {
+					showAlert('Навчіть модель МГВА спочатку!', 'warn')
+					return
+				}
+				const temp = parseFloat(document.getElementById('fc_temp').value)
+				const hum = parseFloat(document.getElementById('fc_hum').value)
+				const wind = parseFloat(document.getElementById('fc_wind').value)
+				const hours = parseFloat(document.getElementById('fc_hours').value) || 8
+				const label =
+					APP.model.target === 'water' ? 'Витрата води' : 'Електроенергія'
+				const unit = APP.model.target === 'water' ? 'л/год' : 'кВт'
+				const totalUnit =
+					APP.model.target === 'water' ? 'л (загалом)' : 'кВт·год'
+
+				const val = predictSingle(temp, hum, wind)
+				const total = val * hours
+				const confidence = Math.min(
+					95,
+					70 + (APP.data.length - 5) * 1.5,
+				).toFixed(0)
+
+				log(
+					'data',
+					`Прогноз: T=${temp}°C, H=${hum}%, W=${wind}м/с → ${label}=${val.toFixed(1)} ${unit} × ${hours}год = ${total.toFixed(0)} ${totalUnit}`,
+				)
+
+				const quality =
+					val < 30
+						? '🟡 Знижена продуктивність'
+						: val < 70
+							? '🟢 Нормальна робота'
+							: '🔵 Висока продуктивність'
+
+				document.getElementById('forecastResult').innerHTML = `
+    <div class="result-box" style="margin-bottom:16px;">
+      <div style="font-size:12px;letter-spacing:2px;color:var(--text-muted);text-transform:uppercase;margin-bottom:8px;">${label}</div>
+      <div class="big-num">${val.toFixed(1)}</div>
+      <div class="big-unit">${unit} на годину</div>
+    </div>
+    <div class="metrics-row" style="grid-template-columns:1fr 1fr;gap:12px;">
+      <div class="metric-card">
+        <div class="metric-label">Загалом за ${hours} год</div>
+        <div class="metric-value blue">${total.toFixed(0)}</div>
+        <div class="metric-unit">${totalUnit}</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Достовірність</div>
+        <div class="metric-value green">${confidence}%</div>
+      </div>
+    </div>
+    <div class="alert alert-ok" style="margin-top:12px;">${quality}</div>
+    <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">
+      Вхідні параметри: T=${temp}°C | Вологість=${hum}% | Вітер=${wind}м/с | Модель: МГВА (${APP.model.layer} шарів)
+    </div>`
+			}
+
+			function batchForecast() {
+				if (!APP.model) {
+					showAlert('Навчіть модель МГВА спочатку!', 'warn')
+					return
+				}
+				const lines = document
+					.getElementById('batchInput')
+					.value.trim()
+					.split('\n')
+					.filter(l => l.trim())
+				if (!lines.length) {
+					showAlert('Введіть хоча б один рядок', 'warn')
+					return
+				}
+				const results = []
+				const label =
+					APP.model.target === 'water' ? 'Вода (л/год)' : 'Ел-гія (кВт)'
+				lines.forEach((line, idx) => {
+					const parts = line.split(',').map(s => parseFloat(s.trim()))
+					if (parts.length < 3 || parts.some(isNaN)) {
+						results.push({ ok: false, line, msg: 'Помилка формату' })
+						log('err', `Рядок ${idx + 1}: некоректний формат "${line}"`)
+					} else {
+						const [t, h, w, hrs = 8] = parts
+						const val = predictSingle(t, h, w)
+						results.push({ ok: true, t, h, w, hrs, val, total: val * hrs })
+						log(
+							'data',
+							`Пакет ${idx + 1}: T=${t} H=${h} W=${w} → ${val.toFixed(1)}`,
+						)
+					}
+				})
+				const unit = APP.model.target === 'water' ? 'л/год' : 'кВт'
+				document.getElementById('batchResult').innerHTML = `
+    <div class="data-table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Темп</th><th>Вологість</th><th>Вітер</th><th>Год</th><th>${label}</th><th>Загалом</th></tr></thead>
+        <tbody>${results
+					.map((r, i) =>
+						r.ok
+							? `<tr><td>${i + 1}</td><td>${r.t}°C</td><td>${r.h}%</td><td>${r.w}м/с</td><td>${r.hrs}</td>
+             <td><b style="color:var(--ice)">${r.val.toFixed(1)} ${unit}</b></td>
+             <td>${r.total.toFixed(0)}</td></tr>`
+							: `<tr><td>${i + 1}</td><td colspan="6" style="color:var(--danger)">⚠ ${r.msg}: "${r.line}"</td></tr>`,
+					)
+					.join('')}</tbody>
+      </table>
+    </div>`
+			}
+
+			// ═══════════════════════════════════════════════
+			//  CHARTS
+			// ═══════════════════════════════════════════════
+			const CHART_OPTS = {
+				responsive: true,
+				maintainAspectRatio: false,
+				plugins: {
+					legend: { labels: { color: '#7aa3cc', font: { family: "'Exo 2'" } } },
+				},
+				scales: {
+					x: { grid: { color: '#1a3a6a44' }, ticks: { color: '#6b9fd4' } },
+					y: { grid: { color: '#1a3a6a44' }, ticks: { color: '#6b9fd4' } },
+				},
+			}
+
+			function destroyChart(id) {
+				if (APP.charts[id]) {
+					APP.charts[id].destroy()
+					delete APP.charts[id]
+				}
+			}
+
+			function updateCharts() {
+				if (!APP.data.length) {
+					log('warn', 'Немає даних для графіків')
+					return
+				}
+
+				// Chart 1: Temp vs Water
+				destroyChart('tw')
+				const sorted_tw = [...APP.data].sort((a, b) => a.temp - b.temp)
+				APP.charts.tw = new Chart(document.getElementById('chart_tw'), {
+					type: 'scatter',
+					data: {
+						datasets: [
+							{
+								label: 'Витрата води',
+								data: sorted_tw.map(r => ({ x: r.temp, y: r.water })),
+								backgroundColor: '#3b82f688',
+								borderColor: '#3b82f6',
+								pointRadius: 6,
+							},
+						],
+					},
+					options: {
+						...CHART_OPTS,
+						scales: {
+							...CHART_OPTS.scales,
+							x: {
+								...CHART_OPTS.scales.x,
+								title: {
+									display: true,
+									text: 'Температура (°C)',
+									color: '#6b9fd4',
+								},
+							},
+							y: {
+								...CHART_OPTS.scales.y,
+								title: {
+									display: true,
+									text: 'Вода (л/год)',
+									color: '#6b9fd4',
+								},
+							},
+						},
+					},
+				})
+
+				// Chart 2: Hum vs Elec
+				destroyChart('he')
+				const sorted_he = [...APP.data].sort((a, b) => a.hum - b.hum)
+				APP.charts.he = new Chart(document.getElementById('chart_he'), {
+					type: 'scatter',
+					data: {
+						datasets: [
+							{
+								label: 'Електроенергія',
+								data: sorted_he.map(r => ({ x: r.hum, y: r.elec })),
+								backgroundColor: '#10b98188',
+								borderColor: '#10b981',
+								pointRadius: 6,
+							},
+						],
+					},
+					options: {
+						...CHART_OPTS,
+						scales: {
+							...CHART_OPTS.scales,
+							x: {
+								...CHART_OPTS.scales.x,
+								title: {
+									display: true,
+									text: 'Вологість (%)',
+									color: '#6b9fd4',
+								},
+							},
+							y: {
+								...CHART_OPTS.scales.y,
+								title: {
+									display: true,
+									text: 'Ел-гія (кВт)',
+									color: '#6b9fd4',
+								},
+							},
+						},
+					},
+				})
+
+				// Chart 3: Layer errors
+				destroyChart('layers')
+				if (APP.model?.layerHistory) {
+					const lh = APP.model.layerHistory
+					APP.charts.layers = new Chart(
+						document.getElementById('chart_layers'),
+						{
+							type: 'line',
+							data: {
+								labels: lh.map(l => `Шар ${l.layer}`),
+								datasets: [
+									{
+										label: 'MSE навчальна',
+										data: lh.map(l => l.trainErr),
+										borderColor: '#3b82f6',
+										backgroundColor: '#3b82f622',
+										tension: 0.4,
+										fill: true,
+									},
+									{
+										label: 'MSE тестова',
+										data: lh.map(l => l.testErr),
+										borderColor: '#f59e0b',
+										backgroundColor: '#f59e0b22',
+										tension: 0.4,
+										fill: true,
+									},
+									{
+										label: 'Критерій Δ',
+										data: lh.map(l => l.bestCrit),
+										borderColor: '#10b981',
+										backgroundColor: '#10b98122',
+										tension: 0.4,
+										fill: false,
+										borderDash: [4, 4],
+									},
+								],
+							},
+							options: CHART_OPTS,
+						},
+					)
+				}
+
+				// Chart 4: Fit
+				destroyChart('fit')
+				if (APP.model?.predictions) {
+					const actual = APP.model.rawY
+					const pred = APP.model.predictions
+					APP.charts.fit = new Chart(document.getElementById('chart_fit'), {
+						type: 'scatter',
+						data: {
+							datasets: [
+								{
+									label: 'Факт vs Прогноз',
+									data: actual.map((y, i) => ({ x: y, y: pred[i] })),
+									backgroundColor: '#3b82f688',
+									borderColor: '#3b82f6',
+									pointRadius: 5,
+								},
+								{
+									label: 'Ідеал',
+									data: [Math.min(...actual), Math.max(...actual)].map(v => ({
+										x: v,
+										y: v,
+									})),
+									type: 'line',
+									borderColor: '#ffffff44',
+									pointRadius: 0,
+									borderDash: [4, 4],
+								},
+							],
+						},
+						options: {
+							...CHART_OPTS,
+							scales: {
+								...CHART_OPTS.scales,
+								x: {
+									...CHART_OPTS.scales.x,
+									title: { display: true, text: 'Фактичне', color: '#6b9fd4' },
+								},
+								y: {
+									...CHART_OPTS.scales.y,
+									title: {
+										display: true,
+										text: 'Прогнозоване',
+										color: '#6b9fd4',
+									},
+								},
+							},
+						},
+					})
+
+					// Chart 5: Residuals histogram
+					destroyChart('residuals')
+					const resids = APP.model.residuals
+					const bins = 8
+					const minR = Math.min(...resids),
+						maxR = Math.max(...resids)
+					const w = (maxR - minR) / bins
+					const hist = Array(bins).fill(0)
+					resids.forEach(r => {
+						const b = Math.min(bins - 1, Math.floor((r - minR) / w))
+						hist[b]++
+					})
+					APP.charts.residuals = new Chart(
+						document.getElementById('chart_residuals'),
+						{
+							type: 'bar',
+							data: {
+								labels: hist.map((_, i) => (minR + i * w).toFixed(1)),
+								datasets: [
+									{
+										label: 'Залишки',
+										data: hist,
+										backgroundColor: '#2563eb88',
+										borderColor: '#3b82f6',
+										borderWidth: 1,
+									},
+								],
+							},
+							options: CHART_OPTS,
+						},
+					)
+				}
+			}
+
+			// ═══════════════════════════════════════════════
+			//  EXPORT REPORT
+			// ═══════════════════════════════════════════════
+			function exportReport() {
+				const m = APP.model
+				const ts = new Date().toLocaleString('uk')
+				let report = `ЗВІТ МГВА — ПРОГНОЗ РЕСУРСІВ СНІГОВОЇ ГАРМАТИ
+${'═'.repeat(55)}
+Дата формування: ${ts}
+Версія програми: ${APP.config.version || '1.0.0'}
+${'─'.repeat(55)}
+
+1. НАБІР ДАНИХ
+   Кількість зразків: ${APP.data.length}
+   Вхідні змінні: Температура (°C), Вологість (%), Вітер (м/с)
+   Вихідна змінна: ${m ? (m.target === 'water' ? 'Витрата води (л/год)' : 'Електроенергія (кВт)') : '—'}
+
+2. ПАРАМЕТРИ МГВА
+   Кількість шарів: ${m?.layer || '—'}
+   Критерій відбору: Баланс змінних (Ivakhnenko)
+
+3. ЯКІСТЬ МОДЕЛІ
+   MSE (навчальна): ${m ? m.layerHistory.slice(-1)[0]?.trainErr.toFixed(4) : '—'}
+   MSE (тестова):   ${m ? m.layerHistory.slice(-1)[0]?.testErr.toFixed(4) : '—'}
+   Критерій Δ:      ${m ? m.balanceCrit.toFixed(4) : '—'}
+
+4. МОДЕЛЬ (Поліном Колмогорова-Габора)
+   ${m ? `ŷ = ${m.coeffs.map((c, k) => c.toFixed(4) + '·' + ['1', 'x1', 'x2', 'x1x2', 'x1²', 'x2²'][k]).join(' + ')}` : '—'}
+
+5. ЖУРНАЛ ПОДІЙ
+${APP.logs
+	.slice(-20)
+	.map(e => `   ${e.raw}`)
+	.join('\n')}
+${'═'.repeat(55)}
+Сформовано програмою SnowCannon AI (МГВА)
+`
+				downloadFile(`report_${Date.now()}.txt`, report, 'text/plain')
+				log('ok', 'Звіт збережено у текстовий файл')
+			}
+
+			// ═══════════════════════════════════════════════
+			//  SNOW ANIMATION
+			// ═══════════════════════════════════════════════
+			;(function initSnow() {
+				const canvas = document.getElementById('snowCanvas')
+				const ctx = canvas.getContext('2d')
+				let W,
+					H,
+					flakes = []
+
+				function resize() {
+					W = canvas.width = window.innerWidth
+					H = canvas.height = window.innerHeight
+				}
+				resize()
+				window.addEventListener('resize', resize)
+
+				for (let i = 0; i < 120; i++)
+					flakes.push({
+						x: Math.random() * window.innerWidth,
+						y: Math.random() * window.innerHeight,
+						r: Math.random() * 2.5 + 0.5,
+						vx: (Math.random() - 0.5) * 0.4,
+						vy: Math.random() * 0.6 + 0.2,
+						o: Math.random() * 0.6 + 0.2,
+					})
+
+				function step() {
+					ctx.clearRect(0, 0, W, H)
+					flakes.forEach(f => {
+						ctx.beginPath()
+						ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2)
+						ctx.fillStyle = `rgba(191,219,254,${f.o})`
+						ctx.fill()
+						f.x += f.vx
+						f.y += f.vy
+						if (f.y > H) {
+							f.y = -5
+							f.x = Math.random() * W
+						}
+						if (f.x < 0) f.x = W
+						if (f.x > W) f.x = 0
+					})
+					requestAnimationFrame(step)
+				}
+				step()
+			})()
+
+			// ═══════════════════════════════════════════════
+			//  HELPERS
+			// ═══════════════════════════════════════════════
+			function showAlert(msg, type) {
+				const map = {
+					ok: 'alert-ok',
+					warn: 'alert-warn',
+					err: 'alert-err',
+					info: 'alert-info',
+				}
+				const icons = { ok: '✅', warn: '⚠️', err: '❌', info: 'ℹ️' }
+				const div = document.createElement('div')
+				div.className = `alert ${map[type] || 'alert-info'}`
+				div.textContent = (icons[type] || '') + ' ' + msg
+				div.style.cssText =
+					'position:fixed;top:20px;right:20px;z-index:9999;min-width:250px;animation:fadeIn 0.3s ease'
+				document.body.appendChild(div)
+				setTimeout(() => div.remove(), 3500)
+			}
+
+			// ═══════════════════════════════════════════════
+			//  INIT
+			// ═══════════════════════════════════════════════
+			;(function init() {
+				loadSettings()
+				log('ok', '══════════════════════════════════════')
+				log('ok', `  SnowCannon AI v${APP.config.version || '1.0.0'} запущено`)
+				log('ok', '  МГВА з критерієм балансу змінних')
+				log('ok', '══════════════════════════════════════')
+				log('info', 'Платформа: ' + navigator.userAgent.substring(0, 60))
+				log('info', 'Завантажуйте дані або натисніть "Зразкові дані"')
+			})()
+		</script>
+	</body>
+</html>
