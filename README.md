@@ -3,6 +3,10 @@
 > Лабораторна робота: «Аналіз даних на базі МГВА з використанням критерію балансу змінних»  
 > Тема варіанту: **Прогноз ресурсів гірськолижного курорту (снігова гармата)**
 
+[![Live Demo](https://img.shields.io/badge/demo-online-blue.svg?style=for-the-badge)](https://romankozar.github.io/mgva-resource-forecast/)
+[![Algorithm](https://img.shields.io/badge/Algorithm-GMDH--MGVA-cyan.svg?style=for-the-badge)](https://github.com/RomanKozar/mgva-resource-forecast)
+[![Version](https://img.shields.io/badge/version-1.0.0-orange.svg?style=for-the-badge)](https://github.com/RomanKozar/mgva-resource-forecast/releases)
+
 ![Головна сторінка](preview.png)
 
 ---
