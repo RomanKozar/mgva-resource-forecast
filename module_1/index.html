@@ -1302,6 +1302,13 @@
 					>
 						📄 Сформувати звіт
 					</button>
+					<button
+						class="btn btn-primary"
+						onclick="exportReportJSON()"
+						style="margin-left: 8px"
+					>
+						📥 Експорт звіту (JSON)
+					</button>
 				</div>
 			</div>
 
@@ -2727,6 +2734,47 @@ ${'═'.repeat(55)}
 				log('ok', 'Звіт збережено у текстовий файл')
 			}
 
+			function exportReportJSON() {
+				const m = APP.model
+
+				// Перевірка (Bug fix: щоб не було помилки, якщо модель ще не навчена)
+				if (!m) {
+					showAlert('Спочатку навчіть модель МГВА!', 'warn')
+					log('warn', 'Спроба експорту JSON без навченої моделі')
+					return
+				}
+
+				// Формування структурованого об'єкта звіту
+				const reportObj = {
+					meta: {
+						appVersion: '1.2.0',
+						exportDate: new Date().toISOString(),
+						datasetSize: APP.data.length,
+					},
+					modelConfig: {
+						targetVariable:
+							m.target === 'water' ? 'Витрата води' : 'Електроенергія',
+						maxLayers: m.layerHistory.length,
+						balanceCriterion: m.balanceCrit,
+					},
+					metrics: {
+						mseTrain: m.layerHistory.slice(-1)[0]?.trainErr,
+						mseTest: m.layerHistory.slice(-1)[0]?.testErr,
+						rSquared: rSquared(m.predictions, m.rawY),
+					},
+					equationCoefficients: m.coeffs,
+					historyLogs: APP.logs.slice(-10).map(l => l.raw), // Останні 10 подій
+				}
+
+				// Конвертація в JSON та завантаження
+				const dataStr = JSON.stringify(reportObj, null, 2)
+				downloadFile(
+					`snowcannon_model_${Date.now()}.json`,
+					dataStr,
+					'application/json',
+				)
+				log('ok', 'Детальний звіт моделі збережено у форматі .json')
+			}
 			// ═══════════════════════════════════════════════
 			//  SNOW ANIMATION
 			// ═══════════════════════════════════════════════
